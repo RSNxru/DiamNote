@@ -21,6 +21,12 @@ pub enum AppError {
     DatabaseFailed,
     #[error("No fue posible eliminar el archivo.")]
     DeleteFailed,
+    #[error("La imagen no es un archivo PNG, JPG, GIF o WebP válido.")]
+    InvalidImage,
+    #[error("La imagen supera el límite permitido de 10 MB.")]
+    ImageTooLarge,
+    #[error("No se encontró la imagen local solicitada.")]
+    ImageNotFound,
     #[error("No fue posible preparar el almacenamiento local.")]
     InitializationFailed,
 }
@@ -37,6 +43,9 @@ impl AppError {
             Self::WriteFailed => "WRITE_FAILED",
             Self::DatabaseFailed => "DATABASE_FAILED",
             Self::DeleteFailed => "DELETE_FAILED",
+            Self::InvalidImage => "INVALID_IMAGE",
+            Self::ImageTooLarge => "IMAGE_TOO_LARGE",
+            Self::ImageNotFound => "IMAGE_NOT_FOUND",
             Self::InitializationFailed => "DATABASE_FAILED",
         }
     }

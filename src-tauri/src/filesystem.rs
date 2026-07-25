@@ -121,6 +121,13 @@ pub fn read_optional(path: &Path) -> Option<String> {
 }
 
 pub fn replace_atomically(path: &Path, content: &str) -> Result<AtomicReplacement, AppError> {
+    replace_bytes_atomically(path, content.as_bytes())
+}
+
+pub fn replace_bytes_atomically(
+    path: &Path,
+    content: &[u8],
+) -> Result<AtomicReplacement, AppError> {
     let parent = path.parent().ok_or(AppError::InvalidPath)?;
     fs::create_dir_all(parent).map_err(|_| AppError::WriteFailed)?;
     let temporary = parent.join(format!(".{}.tmp", Uuid::new_v4()));
@@ -129,7 +136,7 @@ pub fn replace_atomically(path: &Path, content: &str) -> Result<AtomicReplacemen
         .then(|| parent.join(format!(".{}.bak", Uuid::new_v4())));
 
     let mut file = File::create(&temporary).map_err(|_| AppError::WriteFailed)?;
-    file.write_all(content.as_bytes())
+    file.write_all(content)
         .and_then(|_| file.sync_all())
         .map_err(|_| AppError::WriteFailed)?;
 

@@ -1,5 +1,6 @@
 use std::{fs, path::PathBuf};
 
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use chrono::{SecondsFormat, Utc};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
@@ -13,14 +14,18 @@ use crate::{
     errors::AppError,
     filesystem::{
         folder_directory_name, markdown_document, note_file_name, read_optional,
-        replace_atomically, safe_join,
+        replace_atomically, replace_bytes_atomically, safe_join, slugify,
     },
-    models::{CreateFolderInput, CreateNoteInput, Folder, Note, UpdateNoteInput},
+    models::{
+        CreateFolderInput, CreateNoteInput, Folder, ImageAttachment, Note, SaveImageInput,
+        UpdateNoteInput,
+    },
     AppState,
 };
 
 const NOTE_COLUMNS: &str = "id, title, relative_path, folder_id, content, excerpt, is_favorite, is_deleted, created_at, updated_at, deleted_at, content_hash";
 const FOLDER_COLUMNS: &str = "id, name, parent_id, relative_path, created_at, updated_at";
+const MAXIMUM_IMAGE_BYTES: usize = 10 * 1024 * 1024;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -62,6 +67,35 @@ fn excerpt(content: &str) -> Option<String> {
 
 fn content_hash(content: &str) -> String {
     format!("{:x}", Sha256::digest(content.as_bytes()))
+}
+
+fn image_format(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) {
+        Some(("png", "image/png"))
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some(("jpg", "image/jpeg"))
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some(("gif", "image/gif"))
+    } else if bytes.len() >= 12 && bytes.starts_with(b"RIFF") && &bytes[8..12] == b"WEBP" {
+        Some(("webp", "image/webp"))
+    } else {
+        None
+    }
+}
+
+fn validated_image_path(markdown_path: &str) -> Result<&str, AppError> {
+    let relative = markdown_path
+        .strip_prefix("/assets/")
+        .ok_or(AppError::InvalidPath)?;
+    let components = std::path::Path::new(relative)
+        .components()
+        .collect::<Vec<_>>();
+    if components.len() != 2
+        || Uuid::parse_str(&components[0].as_os_str().to_string_lossy()).is_err()
+    {
+        return Err(AppError::InvalidPath);
+    }
+    Ok(markdown_path.trim_start_matches('/'))
 }
 
 fn get_note(connection: &Connection, id: &str) -> Result<Note, AppError> {
@@ -375,16 +409,34 @@ pub fn delete_note_permanently(id: String, state: State<'_, AppState>) -> Result
         .trash_path
         .join(format!(".delete-{}.tmp", Uuid::new_v4()));
     fs::rename(&path, &temporary).map_err(|_| AppError::DeleteFailed)?;
+    let assets_path = safe_join(&state.assets_path, &id)?;
+    let assets_temporary = assets_path.exists().then(|| {
+        state
+            .trash_path
+            .join(format!(".delete-assets-{}.tmp", Uuid::new_v4()))
+    });
+    if let Some(ref temporary_assets) = assets_temporary {
+        if fs::rename(&assets_path, temporary_assets).is_err() {
+            let _ = fs::rename(&temporary, &path);
+            return Err(AppError::DeleteFailed);
+        }
+    }
     let transaction = connection.transaction()?;
     if transaction
         .execute("DELETE FROM notes WHERE id = ?1", [&id])
         .and_then(|_| transaction.commit())
         .is_err()
     {
-        let _ = fs::rename(temporary, path);
+        let _ = fs::rename(&temporary, &path);
+        if let Some(ref temporary_assets) = assets_temporary {
+            let _ = fs::rename(temporary_assets, &assets_path);
+        }
         return Err(AppError::DatabaseFailed);
     }
     let _ = fs::remove_file(temporary);
+    if let Some(temporary_assets) = assets_temporary {
+        let _ = fs::remove_dir_all(temporary_assets);
+    }
     Ok(())
 }
 
@@ -408,6 +460,59 @@ pub fn search_notes(query: String, state: State<'_, AppState>) -> Result<Vec<Not
         .query_map([pattern], Note::from_row)?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(notes)
+}
+
+#[tauri::command]
+pub fn save_note_image(
+    note_id: String,
+    input: SaveImageInput,
+    state: State<'_, AppState>,
+) -> Result<ImageAttachment, AppError> {
+    Uuid::parse_str(&note_id).map_err(|_| AppError::InvalidPath)?;
+    let connection = database::open(&state.database_path)?;
+    let note = get_note(&connection, &note_id)?;
+    if note.is_deleted {
+        return Err(AppError::InvalidPath);
+    }
+    if input.bytes.len() > MAXIMUM_IMAGE_BYTES {
+        return Err(AppError::ImageTooLarge);
+    }
+    let (extension, mime_type) = image_format(&input.bytes).ok_or(AppError::InvalidImage)?;
+    if input.mime_type != mime_type {
+        return Err(AppError::InvalidImage);
+    }
+    let original_stem = std::path::Path::new(&input.file_name)
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .unwrap_or("imagen");
+    let file_name = format!(
+        "{}-{}.{}",
+        Uuid::new_v4(),
+        slugify(original_stem, "imagen"),
+        extension
+    );
+    let relative_path = format!("assets/{note_id}/{file_name}");
+    let absolute_path = safe_join(&state.vault_path, &relative_path)?;
+    replace_bytes_atomically(&absolute_path, &input.bytes)?.commit()?;
+    Ok(ImageAttachment {
+        markdown_path: format!("/{relative_path}"),
+        mime_type: mime_type.to_owned(),
+    })
+}
+
+#[tauri::command]
+pub fn read_note_image(
+    markdown_path: String,
+    state: State<'_, AppState>,
+) -> Result<String, AppError> {
+    let relative_path = validated_image_path(&markdown_path)?;
+    let absolute_path = safe_join(&state.vault_path, relative_path)?;
+    let bytes = fs::read(absolute_path).map_err(|_| AppError::ImageNotFound)?;
+    if bytes.len() > MAXIMUM_IMAGE_BYTES {
+        return Err(AppError::ImageTooLarge);
+    }
+    let (_, mime_type) = image_format(&bytes).ok_or(AppError::InvalidImage)?;
+    Ok(format!("data:{mime_type};base64,{}", BASE64.encode(bytes)))
 }
 
 #[tauri::command]
@@ -573,4 +678,33 @@ pub fn set_setting(key: String, value: Value, state: State<'_, AppState>) -> Res
         params![key, value, now()],
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod attachment_tests {
+    use super::*;
+
+    #[test]
+    fn detects_supported_images_from_their_bytes() {
+        assert_eq!(
+            image_format(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]),
+            Some(("png", "image/png"))
+        );
+        assert_eq!(
+            image_format(&[0xff, 0xd8, 0xff, 0x00]),
+            Some(("jpg", "image/jpeg"))
+        );
+        assert_eq!(image_format(b"not-an-image"), None);
+    }
+
+    #[test]
+    fn only_accepts_stable_asset_paths() {
+        let valid = "/assets/c570f0e9-b4e4-4e0f-bb2f-1f4b056c65c7/image.png";
+        assert_eq!(
+            validated_image_path(valid).expect("valid attachment path"),
+            valid.trim_start_matches('/')
+        );
+        assert!(validated_image_path("/assets/../../secret.png").is_err());
+        assert!(validated_image_path("/notes/image.png").is_err());
+    }
 }

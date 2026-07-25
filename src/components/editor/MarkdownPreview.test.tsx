@@ -19,4 +19,50 @@ describe("MarkdownPreview", () => {
       screen.queryByRole("link", { name: "Peligro" }),
     ).not.toBeInTheDocument();
   });
+
+  it("renders highlights, underlines, alignment and visual callouts", () => {
+    const { container } = render(
+      <MarkdownPreview
+        content={
+          "==clave== y ++subrayado++\n\n:::align=center\nCentro\n:::\n:::callout=remember\nMañana\n:::"
+        }
+      />,
+    );
+    expect(container.querySelector("mark")).toHaveTextContent("clave");
+    expect(container.querySelector("u")).toHaveTextContent("subrayado");
+    expect(container.querySelector(".align-center")).toHaveTextContent(
+      "Centro",
+    );
+    expect(screen.getByText("Recordar")).toBeInTheDocument();
+    expect(container.querySelector(".callout-remember")).toHaveTextContent(
+      "Mañana",
+    );
+  });
+
+  it("renders safe colors, dividers and table themes", () => {
+    const { container } = render(
+      <MarkdownPreview
+        content={[
+          "{{color=#b45309}}Ámbar{{/color}} y {{highlight=#bfdbfe}}clave{{/highlight}}",
+          "",
+          ":::divider=red",
+          ":::",
+          ":::table=green",
+          "| Campo | Valor |",
+          "| --- | --- |",
+          "| A | B |",
+          ":::",
+        ].join("\n")}
+      />,
+    );
+
+    expect(screen.getByText("Ámbar")).toHaveStyle({ color: "#b45309" });
+    expect(screen.getByText("clave")).toHaveStyle({
+      backgroundColor: "#bfdbfe",
+    });
+    expect(container.querySelector(".divider-red")).toBeInTheDocument();
+    expect(
+      container.querySelector(".table-theme-green table"),
+    ).toBeInTheDocument();
+  });
 });

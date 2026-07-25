@@ -13,6 +13,7 @@ pub struct AppState {
     vault_path: PathBuf,
     notes_path: PathBuf,
     trash_path: PathBuf,
+    assets_path: PathBuf,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -23,8 +24,9 @@ pub fn run() {
             let vault_path = data_root.join("vault");
             let notes_path = vault_path.join("notes");
             let trash_path = vault_path.join("trash");
+            let assets_path = vault_path.join("assets");
             let metadata_path = vault_path.join(".diamnote");
-            for path in [&notes_path, &trash_path, &metadata_path] {
+            for path in [&notes_path, &trash_path, &assets_path, &metadata_path] {
                 fs::create_dir_all(path)?;
             }
             let database_path = metadata_path.join("diamnote.db");
@@ -34,6 +36,7 @@ pub fn run() {
                 vault_path,
                 notes_path,
                 trash_path,
+                assets_path,
             });
             Ok(())
         })
@@ -49,6 +52,8 @@ pub fn run() {
             commands::restore_note,
             commands::delete_note_permanently,
             commands::search_notes,
+            commands::save_note_image,
+            commands::read_note_image,
             commands::list_folders,
             commands::create_folder,
             commands::rename_folder,

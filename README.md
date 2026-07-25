@@ -1,12 +1,19 @@
-# Diamnote
+# Diamnote 1.2.0 — Notas mejoradas
 
 Diamnote transforma tus notas en la base de un cerebro digital personal. En la fase actual permite organizar conocimiento como archivos Markdown locales, con SQLite como índice rápido, una interfaz responsive y una arquitectura preparada para crecer sin entregar el control de los datos a un servidor.
 
-> **Estado honesto (23 de julio de 2026):** Fase 0 y Fase 1A están implementadas y verificadas en Windows. El frontend superó typecheck, lint, pruebas, build y revisión visual responsive; Rust superó formato, Clippy y pruebas. La aplicación nativa se ejecutó, guardó una nota real y produjo instaladores MSI y NSIS. Consulta [TESTING.md](docs/TESTING.md).
+> **Estado honesto (24 de julio de 2026):** Fase 0, Fase 1A y las ampliaciones visuales 1A.1–1A.4 están implementadas en Windows. La edición ya es visual, trabaja por bloque o selección, ofrece colores e índice plegable y conserva Markdown como fuente recuperable. Consulta [TESTING.md](docs/TESTING.md) para distinguir lo ejecutado de lo todavía pendiente.
 
 ## Qué incluye
 
-- Notas Markdown con título editable, CodeMirror 6, vista previa segura y modo dividido.
+- Notas Markdown con edición enriquecida tipo procesador de texto, vista previa segura y modos editar, vista previa y dividido.
+- Barra agrupada tipo Word: los formatos quedan activos mientras escribes y sus botones muestran el estado actual.
+- Negrita, cursiva, subrayado, tachado, destacado, código, enlaces, títulos H1–H3, listas, tareas clicables, citas y alineación por párrafo sin mostrar los signos Markdown.
+- Bloques “Apunte”, “Consejo”, “Recordar” y “Advertencia” para destacar información importante.
+- Tablas Markdown editables, separadores y controles contextuales de filas, columnas y encabezados.
+- Colores de texto y destacado; temas neutro, ámbar, azul, verde y rojo para tablas y separadores.
+- Papel de altura natural con contraste claro/oscuro, índice H1–H3 navegable, estadísticas y secciones plegables.
+- Imágenes locales PNG, JPG, GIF y WebP de hasta 10 MB, redimensionables y alineables dentro de cada nota.
 - Autoguardado con debounce, serialización de escrituras, estado visible y `Ctrl+S`/`Cmd+S`.
 - Carpetas y subcarpetas, renombrado, árbol plegable y movimiento de notas.
 - Todas las notas, recientes, favoritos, búsqueda por título/contenido y papelera recuperable.
@@ -14,6 +21,8 @@ Diamnote transforma tus notas en la base de un cerebro digital personal. En la f
 - Diseño de escritorio y flujo móvil a pantalla completa.
 - Persistencia local mediante archivos Markdown recuperables + índice SQLite.
 - Contratos de dominio para el futuro grafo “Mi cerebro”, sin implementar una pantalla falsa.
+
+Las notas de voz están reservadas para la Fase 3 y la transcripción automática/IA para la Fase 6; la versión actual no muestra botones ficticios para esas funciones.
 
 ## Capturas
 
@@ -25,7 +34,7 @@ La interfaz fue revisada visualmente a tamaño de escritorio y a 390×844. Las c
 - React 19, TypeScript 6 estricto y Vite 8.
 - Tailwind CSS 4 y Lucide Icons.
 - Zustand y Zod.
-- CodeMirror 6.
+- Tiptap 3/ProseMirror con conversión bidireccional a Markdown.
 - React Markdown, remark-gfm y rehype-sanitize.
 - SQLite mediante `rusqlite` con SQLite incorporado.
 - Vitest y React Testing Library.
@@ -55,6 +64,10 @@ La forma correcta de abrir Diamnote con almacenamiento local es:
 pnpm tauri dev
 ```
 
+Este comando es el modo de desarrollo: la terminal ejecuta Vite y el compilador de Tauri, por lo que debe permanecer abierta. Si cierras esa terminal, también se detiene la sesión de desarrollo.
+
+Para el uso cotidiano, instala el paquete de Windows y abre **Diamnote** desde su acceso directo. La aplicación instalada no necesita mostrar ni mantener una ventana de CMD.
+
 `pnpm dev` abre únicamente el frontend en navegador. Sirve para revisar la presentación, pero muestra un aviso porque el navegador no expone los comandos nativos de archivos y SQLite.
 
 ## Verificaciones
@@ -80,11 +93,12 @@ Con Rust y Build Tools instalados:
 pnpm tauri build
 ```
 
-Tauri genera el ejecutable y los paquetes dentro de `src-tauri/target/release/bundle`. En la verificación del 23 de julio de 2026 se generaron:
+Tauri genera el ejecutable y los paquetes dentro de `src-tauri/target/release/bundle`. Para la versión 1.2.0 se generaron y verificaron:
 
 - `src-tauri/target/release/diamnote.exe`
-- `src-tauri/target/release/bundle/msi/Diamnote_0.1.0_x64_en-US.msi`
-- `src-tauri/target/release/bundle/nsis/Diamnote_0.1.0_x64-setup.exe`
+- `src-tauri/target/release/bundle/nsis/Diamnote_1.2.0_x64-setup.exe`
+
+El empaquetado MSI continúa como verificación adicional de distribución; el instalador publicado y usado en Windows es NSIS.
 
 ## Estructura
 
@@ -114,6 +128,7 @@ Tauri usa el directorio de datos de aplicación del sistema para `com.diamnote.a
 vault/
 ├── notes/               archivos .md activos
 ├── trash/               notas en papelera
+├── assets/              imágenes locales agrupadas por ID de nota
 └── .diamnote/
     └── diamnote.db       índice y configuración SQLite
 ```
@@ -133,7 +148,7 @@ Empieza por [LEARNING_GUIDE.md](docs/LEARNING_GUIDE.md). Después puedes profund
 
 ## Limitaciones actuales
 
-- No hay grafo visual, Google Drive, adjuntos, cursos, IA, enlaces internos ni backlinks.
+- No hay grafo visual, Google Drive, biblioteca general de adjuntos/PDF, cursos, IA, enlaces internos ni backlinks. Solo existe inserción local de imágenes dentro de notas.
 - No existe importación/reconstrucción automática desde Markdown externo todavía.
 - La búsqueda usa `LIKE` parametrizado; FTS se evaluará con mediciones.
 - Android está preparado conceptualmente por Tauri 2, pero no inicializado, compilado ni ejecutado.
