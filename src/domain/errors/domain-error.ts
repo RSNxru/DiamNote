@@ -7,6 +7,9 @@ export type DomainErrorCode =
   | "DUPLICATE_FOLDER"
   | "FOLDER_CYCLE"
   | "DELETE_FAILED"
+  | "INVALID_IMAGE"
+  | "IMAGE_TOO_LARGE"
+  | "IMAGE_NOT_FOUND"
   | "CONFLICT"
   | "NATIVE_UNAVAILABLE"
   | "UNKNOWN";

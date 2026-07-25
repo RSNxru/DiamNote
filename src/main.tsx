@@ -8,10 +8,29 @@ const root = document.getElementById("root");
 if (!root)
   throw new Error("No se encontró el contenedor principal de Diamnote.");
 
-createRoot(root).render(
-  <StrictMode>
-    <HashRouter>
-      <App />
-    </HashRouter>
-  </StrictMode>,
-);
+const reactRoot = createRoot(root);
+
+const renderApplication = async () => {
+  if (
+    import.meta.env.DEV &&
+    new URLSearchParams(window.location.search).has("editor-demo")
+  ) {
+    const { EditorDemo } = await import("@/dev/EditorDemo");
+    reactRoot.render(
+      <StrictMode>
+        <EditorDemo />
+      </StrictMode>,
+    );
+    return;
+  }
+
+  reactRoot.render(
+    <StrictMode>
+      <HashRouter>
+        <App />
+      </HashRouter>
+    </StrictMode>,
+  );
+};
+
+void renderApplication();

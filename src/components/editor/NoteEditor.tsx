@@ -6,14 +6,16 @@ import {
   useRef,
   useState,
 } from "react";
-import CodeMirror from "@uiw/react-codemirror";
-import { markdown } from "@codemirror/lang-markdown";
-import { EditorView } from "@codemirror/view";
 import { Columns2, Edit3, Eye, Save, Star, Trash2 } from "lucide-react";
 import type { EditorMode, Note, SaveStatus } from "@/domain/entities/note";
 import { errorMessage } from "@/domain/errors/domain-error";
+import { attachmentRepository } from "@/lib/repositories";
 import { useNotesStore } from "@/stores/notes-store";
 import { MarkdownPreview } from "@/components/editor/MarkdownPreview";
+import {
+  RichTextEditor,
+  type RichTextEditorHandle,
+} from "@/components/editor/RichTextEditor";
 
 export type NoteEditorHandle = {
   flush: () => Promise<boolean>;
@@ -29,6 +31,14 @@ const statusLabel: Record<SaveStatus, string> = {
   saved: "Guardado",
   error: "Error al guardar",
 };
+
+const maximumImageBytes = 10 * 1024 * 1024;
+const acceptedImageTypes = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+]);
 
 type NoteEditorProps = {
   note: Note;
@@ -48,12 +58,16 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
     });
     const [status, setStatus] = useState<SaveStatus>("idle");
     const [saveError, setSaveError] = useState<string | null>(null);
+    const [attachmentError, setAttachmentError] = useState<string | null>(null);
+    const [isAddingImage, setIsAddingImage] = useState(false);
     const draftRef = useRef(draft);
     const baselineRef = useRef(note);
     const revisionRef = useRef(0);
     const savedRevisionRef = useRef(0);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const inFlightRef = useRef<Promise<boolean> | null>(null);
+    const richEditorRef = useRef<RichTextEditorHandle | null>(null);
+    const imageInputRef = useRef<HTMLInputElement | null>(null);
 
     useEffect(() => {
       if (baselineRef.current.id !== note.id) {
@@ -65,6 +79,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
         savedRevisionRef.current = 0;
         setStatus("idle");
         setSaveError(null);
+        setAttachmentError(null);
       }
     }, [note]);
 
@@ -166,6 +181,49 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
       return () => window.removeEventListener("beforeunload", warnBeforeClose);
     }, []);
 
+    const addImage = useCallback(
+      async (file: File) => {
+        if (!acceptedImageTypes.has(file.type)) {
+          setAttachmentError("Usa una imagen PNG, JPG, GIF o WebP.");
+          return;
+        }
+        if (file.size > maximumImageBytes) {
+          setAttachmentError("La imagen supera el límite de 10 MB.");
+          return;
+        }
+        setIsAddingImage(true);
+        setAttachmentError(null);
+        try {
+          if (!(await save())) return;
+          const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
+          const attachment = await attachmentRepository.saveImage(note.id, {
+            fileName: file.name,
+            mimeType: file.type,
+            bytes,
+          });
+          const altText =
+            file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") ||
+            "Imagen";
+          if (
+            !richEditorRef.current?.insertImage(
+              attachment.markdownPath,
+              altText,
+            )
+          ) {
+            setAttachmentError(
+              "No se pudo insertar la imagen en la posición actual.",
+            );
+          }
+        } catch (error) {
+          setAttachmentError(errorMessage(error));
+        } finally {
+          setIsAddingImage(false);
+          if (imageInputRef.current) imageInputRef.current.value = "";
+        }
+      },
+      [note.id, save],
+    );
+
     return (
       <section className="editor-shell" aria-label={`Editor de ${note.title}`}>
         <header className="editor-header">
@@ -248,30 +306,42 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(
           </button>
         </nav>
 
+        <input
+          ref={imageInputRef}
+          className="visually-hidden"
+          type="file"
+          accept="image/png,image/jpeg,image/gif,image/webp"
+          tabIndex={-1}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void addImage(file);
+          }}
+          aria-label="Seleccionar imagen para la nota"
+        />
+
         {saveError && (
           <div className="error-banner" role="alert">
             {saveError} Los cambios siguen visibles; vuelve a intentar
             guardarlos.
           </div>
         )}
+        {attachmentError && (
+          <div className="error-banner" role="alert">
+            {attachmentError}
+          </div>
+        )}
 
         <div className={`editor-content mode-${mode}`}>
           {mode !== "preview" && (
-            <div className="code-editor" aria-label="Contenido Markdown">
-              <CodeMirror
-                value={draft.content}
-                height="100%"
-                extensions={[markdown(), EditorView.lineWrapping]}
-                onChange={(content) => updateDraft({ content })}
-                basicSetup={{
-                  searchKeymap: true,
-                  history: true,
-                  foldGutter: false,
-                  highlightActiveLineGutter: false,
-                }}
-                placeholder="Empieza a escribir en Markdown…"
-              />
-            </div>
+            <RichTextEditor
+              key={note.id}
+              ref={richEditorRef}
+              content={draft.content}
+              disabled={note.isDeleted}
+              isAddingImage={isAddingImage}
+              onChange={(content) => updateDraft({ content })}
+              onAddImage={() => imageInputRef.current?.click()}
+            />
           )}
           {mode !== "edit" && <MarkdownPreview content={draft.content} />}
         </div>

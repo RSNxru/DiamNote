@@ -1,3 +1,4 @@
+import { forwardRef } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Note } from "@/domain/entities/note";
@@ -9,20 +10,19 @@ const mocks = vi.hoisted(() => ({
   trashNote: vi.fn(),
 }));
 
-vi.mock("@uiw/react-codemirror", () => ({
-  default: ({
-    value,
-    onChange,
-  }: {
-    value: string;
-    onChange: (value: string) => void;
-  }) => (
-    <textarea
-      aria-label="Contenido Markdown simulado"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ),
+vi.mock("@/components/editor/RichTextEditor", () => ({
+  RichTextEditor: forwardRef<
+    unknown,
+    { content: string; onChange: (value: string) => void }
+  >(function RichTextEditorMock({ content, onChange }) {
+    return (
+      <textarea
+        aria-label="Contenido visual simulado"
+        value={content}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  }),
 }));
 
 vi.mock("@/stores/notes-store", () => ({
@@ -75,10 +75,10 @@ describe("NoteEditor autosave", () => {
     fireEvent.change(screen.getByLabelText("Título de la nota"), {
       target: { value: "Título nuevo" },
     });
-    fireEvent.change(screen.getByLabelText("Contenido Markdown simulado"), {
+    fireEvent.change(screen.getByLabelText("Contenido visual simulado"), {
       target: { value: "Versión intermedia" },
     });
-    fireEvent.change(screen.getByLabelText("Contenido Markdown simulado"), {
+    fireEvent.change(screen.getByLabelText("Contenido visual simulado"), {
       target: { value: "Versión más reciente" },
     });
 
