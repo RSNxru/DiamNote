@@ -10,29 +10,36 @@ type MarkdownImageProps = {
 
 const remoteImagePattern = /^https?:\/\//i;
 
+type LocalImageState = {
+  src: string;
+  dataUrl: string | null;
+  failed: boolean;
+};
+
 export function MarkdownImage({ src, alt = "", title }: MarkdownImageProps) {
-  const [localSource, setLocalSource] = useState<string | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [localImage, setLocalImage] = useState<LocalImageState | null>(null);
   const isLocal = src?.startsWith("/assets/") ?? false;
   const metadata = parseImageMetadata(title);
 
   useEffect(() => {
     if (!src || !isLocal) return;
     let active = true;
-    setLocalSource(null);
-    setLoadFailed(false);
     void attachmentRepository
       .readImage(src)
       .then((dataUrl) => {
-        if (active) setLocalSource(dataUrl);
+        if (active) setLocalImage({ src, dataUrl, failed: false });
       })
       .catch(() => {
-        if (active) setLoadFailed(true);
+        if (active) setLocalImage({ src, dataUrl: null, failed: true });
       });
     return () => {
       active = false;
     };
   }, [isLocal, src]);
+
+  const currentLocalImage = localImage?.src === src ? localImage : null;
+  const localSource = currentLocalImage?.dataUrl ?? null;
+  const loadFailed = currentLocalImage?.failed ?? false;
 
   if (!src || (!isLocal && !remoteImagePattern.test(src))) {
     return (

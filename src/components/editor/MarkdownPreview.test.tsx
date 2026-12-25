@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { MarkdownPreview } from "@/components/editor/MarkdownPreview";
+import { attachmentRepository } from "@/lib/repositories";
 
 describe("MarkdownPreview", () => {
   it("renders GitHub-style task lists and strips dangerous HTML", () => {
@@ -18,6 +19,34 @@ describe("MarkdownPreview", () => {
     expect(
       screen.queryByRole("link", { name: "Peligro" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("does not reuse a local image while a different path is loading", async () => {
+    const readImage = vi
+      .spyOn(attachmentRepository, "readImage")
+      .mockResolvedValueOnce("data:image/png;base64,first")
+      .mockReturnValueOnce(new Promise(() => undefined));
+    const firstPath = "/assets/c570f0e9-b4e4-4e0f-bb2f-1f4b056c65c7/first.png";
+    const secondPath =
+      "/assets/c570f0e9-b4e4-4e0f-bb2f-1f4b056c65c7/second.png";
+    const view = render(
+      <MarkdownPreview content={`![Primera](${firstPath})`} />,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("img", { name: "Primera" })).toHaveAttribute(
+        "src",
+        "data:image/png;base64,first",
+      ),
+    );
+
+    view.rerender(<MarkdownPreview content={`![Segunda](${secondPath})`} />);
+
+    expect(
+      screen.queryByRole("img", { name: "Segunda" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Cargando imagen…")).toBeInTheDocument();
+    readImage.mockRestore();
   });
 
   it("renders highlights, underlines, alignment and visual callouts", () => {
