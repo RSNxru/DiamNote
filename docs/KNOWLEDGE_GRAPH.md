@@ -1,35 +1,52 @@
-# Mi cerebro — diseño para Fase 1B
+# Mi cerebro
 
-Esta función no está implementada en Fase 1A.
+Mapa de cómo se une todo lo guardado.
 
 ## Significado
 
-- Carpeta raíz: área de conocimiento.
-- Subcarpeta: rama.
-- Nota: neurona.
-- `contains`: relación jerárquica disponible en Fase 1B.
+| Elemento  | De dónde sale                                    |
+| --------- | ------------------------------------------------ |
+| Nota      | Cada nota activa                                 |
+| Curso     | Cada curso; absorbe su carpeta para no repetirla |
+| Carpeta   | El árbol de carpetas                             |
+| Etiqueta  | `#etiquetas` del texto y del panel               |
+| Por crear | Un `[[enlace]]` a una nota que todavía no existe |
+| Línea     | Un enlace, una pertenencia o una etiqueta        |
 
-## Arquitectura prevista
+Los nodos con más conexiones se ven más grandes.
+
+## Cómo se arma
 
 ```text
-Note + Folder
-    ↓
-KnowledgeGraphService
-    ↓ produce KnowledgeGraph
-KnowledgeGraphRenderer (adaptador)
-    ↓
-biblioteca visual elegida tras una evaluación
+Notas + carpetas + cursos + etiquetas + enlaces
+    ↓ buildGraph            src/application/knowledge.ts
+Nodos y líneas
+    ↓ Cerebro 3D            src/application/brain-layout.ts
+    ↓ Plano (d3-force)      src/application/graph-layout.ts
+Posiciones
+    ↓ Three.js              src/components/brain/brain-scene.ts
+Mapa
 ```
 
-Las interfaces de nodos, aristas, posición y servicio están en `src/domain/entities/knowledge-graph.ts`. La migración contiene `graph_positions`, pero ninguna posición visual será fuente del contenido.
+El mapa se recalcula siempre desde los datos. Solo se guardan las posiciones del modo plano; si se pierden, se ordena de nuevo.
 
-## Regeneración y fallos
+## Las dos formas
 
-El grafo debe derivarse de la jerarquía y poder regenerarse. Crear/editar una nota seguirá funcionando aunque el renderizador falle. Las posiciones manuales son decoración recuperable, no conocimiento.
+| Forma      | Cómo se ubica cada cosa                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------ |
+| Cerebro 3D | Lo conectado queda cerca y nada sale del cerebro. No se guarda nada: las mismas notas dan siempre el mismo cerebro |
+| Plano      | Lo conectado queda cerca. Se puede arrastrar y recuerda el lugar                                                   |
 
-## Evaluaciones pendientes
+Las dos usan la misma escena: íconos, conexiones con pulsos y rayos. La forma del cerebro no es un modelo descargado; se calcula con fórmulas en `brain-layout.ts`.
 
-- Biblioteca React mantenida con zoom, pan, tacto, nodos personalizados y accesibilidad.
-- Diseño automático incremental y rendimiento con 1.000/10.000 nodos.
-- Navegación de teclado y reducción de movimiento.
-- Persistencia y reconstrucción de posiciones.
+Con muchas notas, los íconos se achican y brillan menos para que no se amontonen.
+
+Si el equipo no puede dibujar en 3D, se usa un mapa simple (`GraphCanvas.tsx`). Si Windows tiene desactivadas las animaciones, el cerebro no gira solo.
+
+## Accesibilidad
+
+El canvas no se puede recorrer con teclado, por eso al lado hay un buscador y una lista con los mismos elementos.
+
+## Rendimiento
+
+Medido el 25 de diciembre de 2026 en el equipo de desarrollo, con 600 notas ficticias (629 elementos y 1.189 conexiones): cerca de 166 cuadros por segundo y alrededor de un segundo de espera al abrir. Con miles de notas y en equipos más lentos no se ha medido.

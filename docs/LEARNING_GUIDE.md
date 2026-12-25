@@ -9,7 +9,7 @@ Una nota no vive solamente en una base de datos. Diamnote guarda:
 1. **El conocimiento recuperable** en un archivo Markdown legible por cualquier editor.
 2. **El índice rápido** en SQLite para listar, buscar, filtrar y relacionar notas.
 
-Si algún día el índice se pierde, los `.md` siguen conteniendo ID, título, fechas, etiquetas básicas y cuerpo. La reconstrucción automática del índice es una fase futura, pero el formato ya la hace posible.
+Si algún día el índice se pierde, los `.md` siguen conteniendo ID, título, fechas, etiquetas y cuerpo. Diamnote reconstruye el índice a partir de ellos (`src-tauri/src/vault.rs`).
 
 ## 2. Qué ocurre cuando escribes
 
@@ -33,7 +33,7 @@ Lee este recorrido en:
 
 - `src/components/editor/NoteEditor.tsx`: debounce, estados y cola de guardado.
 - `src/infrastructure/tauri/tauri-note-repository.ts`: frontera UI/nativo.
-- `src-tauri/src/commands.rs`: coordinación archivo + transacción.
+- `src-tauri/src/notes.rs`: coordinación archivo + transacción.
 - `src-tauri/src/filesystem.rs`: reemplazo temporal, respaldo y rollback.
 
 ## 3. Por qué hay capas
@@ -54,7 +54,7 @@ Comando Rust
 Markdown + SQLite
 ```
 
-React desconoce rutas absolutas y SQL. Las entidades del dominio desconocen React. Por eso un futuro proveedor de Drive o una biblioteca de grafo no obliga a reescribir el editor.
+React desconoce rutas absolutas y SQL. Las entidades del dominio desconocen React. Por eso agregar el mapa y la IA no obligó a reescribir el editor.
 
 ## 4. Cómo se representa una nota
 
@@ -72,7 +72,7 @@ Esto mantiene rutas comprensibles y evita colisiones entre títulos iguales.
 
 Cada carpeta tiene un `parentId`. Antes de mover una carpeta, Rust recorre los padres del destino. Si encuentra el ID de la carpeta que se está moviendo, rechaza la operación con `FOLDER_CYCLE`. Al renombrar o mover, se mueve el directorio y se actualizan las rutas descendientes dentro de una transacción.
 
-La interfaz de Fase 1A permite crear raíz/subcarpeta y renombrar. El comando nativo para mover carpetas ya está preparado, aunque todavía no hay interacción de arrastrar y soltar.
+Desde las opciones de una carpeta se puede renombrar, mover o eliminar. Al eliminarla, sus notas van a la papelera. Las notas se pueden arrastrar a una carpeta.
 
 ## 6. Papelera
 
@@ -117,17 +117,16 @@ La alineación antigua envolvía varios párrafos en un mismo `alignmentBlock`. 
 
 Las tablas usan `TableKit`: internamente son filas y celdas editables, pero al guardar vuelven a una tabla Markdown con tuberías (`|`). Los botones contextuales solo aparecen cuando el cursor está dentro de una tabla.
 
-## 9. Qué ocurre al agregar una imagen
+## 9. Qué ocurre al agregar un archivo
 
-1. El editor fuerza el guardado pendiente para asegurar que la nota existe.
-2. La interfaz admite PNG, JPG, GIF o WebP y rechaza más de 10 MB.
-3. Rust vuelve a comprobar tamaño, firma binaria, UUID de la nota y ruta.
-4. La imagen se escribe atómicamente en `vault/assets/<id-de-nota>/`.
-5. El editor inserta un nodo visual y lo serializa como `![descripción](/assets/...)`.
-6. Al arrastrar los tiradores o usar los botones S/M/L y alineación, esos datos se guardan en el título Markdown `diamnote:` de la imagen.
-7. El editor y la vista previa solicitan la referencia al repositorio sin exponer la ruta privada del sistema.
+1. El editor guarda lo pendiente para asegurar que la nota existe.
+2. La interfaz rechaza archivos de más de 100 MB; Rust lo vuelve a comprobar.
+3. Rust limpia el nombre y escribe el archivo de forma atómica en `vault/assets/<id>/`.
+4. Si es texto, Word o PowerPoint, extrae su contenido para el buscador. Los PDF los lee la interfaz con PDF.js.
+5. Una imagen se inserta como `![descripción](/assets/...)`; los demás archivos, como un enlace.
+6. Para mostrarlo se usa el protocolo `vault`, que valida la referencia y entrega el archivo por partes. Así un video no se carga entero en memoria.
 
-La doble validación es intencional: la comprobación del navegador ofrece un error rápido, pero Rust es la frontera de seguridad real.
+La doble validación es intencional: la del navegador ofrece un error rápido, pero Rust es la frontera de seguridad real.
 
 ## 10. Escritorio y móvil
 
@@ -145,8 +144,10 @@ En escritorio aparecen barra lateral, lista, editor y panel de información cuan
 8. `src/components/editor/MarkdownPreview.tsx`: renderizado independiente y seguro.
 9. `src/domain/repositories/attachment-repository.ts`: contrato de imágenes.
 10. `src/infrastructure/tauri/*`: traducción a comandos.
-11. `src-tauri/src/commands.rs`: persistencia real.
-12. `src-tauri/migrations/001_initial.sql`: datos indexados.
+11. `src-tauri/src/notes.rs`: persistencia real.
+12. `src-tauri/migrations/`: datos indexados.
+13. `src/application/knowledge.ts`: cómo se arma el mapa; `brain-layout.ts` le da forma de cerebro.
+14. `src-tauri/src/ai.rs`: cómo se pregunta a Claude.
 
 ## 12. Ejercicios para aprender modificándolo
 
@@ -155,8 +156,8 @@ En escritorio aparecen barra lateral, lista, editor y panel de información cuan
 - Escribe un test para `countWords` o para otro elemento Markdown.
 - Activa Negrita sin seleccionar texto, escribe una frase y desactívala para observar las marcas persistentes.
 - Añade un nuevo bloque visual creando una extensión con parser, renderer Markdown y estilos.
-- Cuando el toolchain esté instalado, ejecuta los tests Rust y provoca un rollback en una carpeta temporal.
-- Antes de Fase 1B, intenta implementar una clase que cumpla `KnowledgeGraphService` solo con datos en memoria: comprobarás por qué el dominio no depende del renderizador.
+- Ejecuta los tests Rust y provoca un rollback en una carpeta temporal.
+- Agrega un nuevo tipo de nodo en `buildGraph` y su color; el dibujo no debería cambiar.
 
 ## 13. Desarrollo frente a aplicación instalada
 
@@ -166,9 +167,7 @@ El ejecutable instalado ya contiene el frontend compilado. Además usa el subsis
 
 ## 14. Lo que deliberadamente no se hizo
 
-No hay botones que simulen Drive, IA o el grafo. “Mi cerebro” aparece deshabilitado y la configuración impide elegirlo como inicio. Evitar funciones falsas hace que el estado del producto sea comprensible y reduce deuda técnica.
-
-Las notas de voz requieren permisos de micrófono, un formato de audio portable, reproducción local y gestión como adjunto; pertenecen a la Fase 3. Convertir voz a texto requiere además un motor de transcripción, local o remoto, y por la regla del proyecto no se implementa antes de la Fase 6.
+No hay botones que simulen funciones. Lo que quedó fuera (sincronizar equipos, Android, voz) está en [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ## 15. Papel, colores, índice y secciones plegables
 
@@ -187,4 +186,23 @@ Ejemplos: `{{color=#b45309}}texto{{/color}}`, `:::divider=amber` y `:::table=blu
 
 `DocumentOutline.tsx` recorre los encabezados H1–H3 del documento abierto. Pulsar un nombre mueve el cursor a esa posición. El plegado vive en `collapsible-headings.ts`: una decoración oculta temporalmente los bloques subordinados, pero los nodos siguen presentes y `getMarkdown()` produce exactamente el mismo contenido. Por eso cerrar una sección ordena la vista sin arriesgar los datos.
 
-No se añadió un globo “IA” sin acciones. Hacerlo confundiría una promesa futura con una función disponible y rompería el límite de Fase 6. El grupo Herramientas contiene solo acciones reales: índice y expansión de secciones.
+## 16. Cómo se unen las notas
+
+Cuando escribes `[[Docker básico]]`, el archivo guarda exactamente ese texto. Al guardar, Rust lo encuentra y anota en la tabla `links` que esta nota apunta a “docker basico”. Con esa tabla salen tres cosas: los enlaces recibidos, el mapa y los enlaces “por crear”.
+
+Se enlaza por título porque es legible. El costo es que, al cambiar un título, hay que corregir los enlaces de las demás notas: lo hace `follow_rename` en `notes.rs`.
+
+## 17. Cómo responde la IA
+
+```text
+Pregunta
+  → palabras importantes
+  → FTS5 encuentra notas y archivos relacionados
+  → se recortan para no enviar de más
+  → se envían a Claude como documentos citables
+  → la respuesta llega de a poco, con sus citas
+```
+
+Es la idea llamada RAG: primero buscar y después responder. Aquí la búsqueda es por palabras. Si preguntas con términos que no están en tus notas, puede no encontrarlas; por eso también se puede preguntar desde una nota o un curso concretos.
+
+La clave nunca vuelve a la interfaz: esta solo puede guardarla, borrarla o preguntar si existe.

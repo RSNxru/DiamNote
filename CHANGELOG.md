@@ -1,5 +1,43 @@
 # Changelog
 
+## 2.0.0 — Mi cerebro — 2026-12-25
+
+### Añadido
+
+- Enlaces `[[entre notas]]` con sugerencias, enlaces recibidos y corrección automática al cambiar un título.
+- “Mi cerebro”: notas, cursos, carpetas y etiquetas dentro de un cerebro en 3D, con íconos, conexiones y rayos. Se puede girar, acercar, filtrar y recorrer.
+- Modo “Plano”: la misma red sin el cerebro; permite ordenar los elementos a mano y recuerda dónde quedaron.
+- Cursos con módulos, lecciones, progreso, fechas, notas y archivos. Crea la estructura desde un temario pegado.
+- Archivos de cualquier tipo, hasta 100 MB, con visor para PDF, imágenes, audio, video y texto.
+- Etiquetas en el texto y desde el panel de la nota.
+- Buscador general (`Ctrl+K`) que incluye el texto de PDF, Word, PowerPoint y archivos de texto.
+- Preguntas a Claude sobre las notas, con citas, usando una clave propia guardada en el Administrador de credenciales de Windows.
+- Nota de hoy, plantillas y menú `/`.
+- Copias de seguridad diarias y manuales, restauración y elección de carpeta.
+- Importación de carpetas de Obsidian o Markdown.
+- Sincronización con cambios hechos fuera de Diamnote y reconstrucción del índice si se daña.
+- Mover, filtrar y eliminar carpetas; arrastrar notas a una carpeta.
+
+### Cambiado
+
+- La búsqueda usa FTS5: ignora tildes y ordena por relevancia.
+- La aplicación guarda lo pendiente antes de cerrarse.
+- Un fallo de la interfaz muestra una pantalla de recuperación en vez de quedar en blanco.
+- Tauri 2.13 en Rust, API y CLI.
+
+### Corregido
+
+- Abrir una nota ya no cambia su fecha ni reescribe su archivo.
+
+### Seguridad
+
+- Solo los formatos de documento, imagen, audio y video conocidos se abren con su programa; lo demás solo se muestra en su carpeta.
+- Límites de lectura en documentos de Office, y rechazo de copias de seguridad con rutas fuera de la bóveda.
+
+### Pendiente
+
+- Probar la IA con una clave real; hasta ahora se probó contra un servidor local.
+
 ## 1.2.0 — Notas mejoradas — 2026-07-24
 
 ### Cambiado

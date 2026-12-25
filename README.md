@@ -8,46 +8,91 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
 
-Diamnote transforma tus notas en la base de un cerebro digital personal. En la fase actual permite organizar conocimiento como archivos Markdown locales, con SQLite como índice rápido, una interfaz responsive y una arquitectura preparada para crecer sin entregar el control de los datos a un servidor.
+Diamnote es un cerebro digital personal para Windows: notas, cursos y archivos en un solo lugar, unidos entre sí. Todo vive en tu computador como archivos Markdown que puedes abrir con cualquier programa. Puedes hacerle preguntas a Claude sobre tus propios apuntes, con tu propia clave.
 
-> **Estado honesto (24 de julio de 2026):** Fase 0, Fase 1A y las ampliaciones visuales 1A.1–1A.4 están implementadas en Windows. La edición ya es visual, trabaja por bloque o selección, ofrece colores e índice plegable y conserva Markdown como fuente recuperable. Consulta [TESTING.md](docs/TESTING.md) para distinguir lo ejecutado de lo todavía pendiente.
+![Una nota con enlaces, consejo, código y sus conexiones](docs/capturas/nota.png)
 
-## Qué incluye
+## Qué puedes hacer
 
-- Notas Markdown con edición enriquecida tipo procesador de texto, vista previa segura y modos editar, vista previa y dividido.
-- Barra agrupada tipo Word: los formatos quedan activos mientras escribes y sus botones muestran el estado actual.
-- Negrita, cursiva, subrayado, tachado, destacado, código, enlaces, títulos H1–H3, listas, tareas clicables, citas y alineación por párrafo sin mostrar los signos Markdown.
-- Bloques “Apunte”, “Consejo”, “Recordar” y “Advertencia” para destacar información importante.
-- Tablas Markdown editables, separadores y controles contextuales de filas, columnas y encabezados.
-- Colores de texto y destacado; temas neutro, ámbar, azul, verde y rojo para tablas y separadores.
-- Papel de altura natural con contraste claro/oscuro, índice H1–H3 navegable, estadísticas y secciones plegables.
-- Imágenes locales PNG, JPG, GIF y WebP de hasta 10 MB, redimensionables y alineables dentro de cada nota.
-- Autoguardado con debounce, serialización de escrituras, estado visible y `Ctrl+S`/`Cmd+S`.
-- Carpetas y subcarpetas, renombrado, árbol plegable y movimiento de notas.
-- Todas las notas, recientes, favoritos, búsqueda por título/contenido y papelera recuperable.
-- Temas claro, oscuro y del sistema; tamaño de texto y panel de información configurable.
-- Diseño de escritorio y flujo móvil a pantalla completa.
-- Persistencia local mediante archivos Markdown recuperables + índice SQLite.
-- Contratos de dominio para el futuro grafo “Mi cerebro”, sin implementar una pantalla falsa.
+### Conectar ideas
 
-Las notas de voz están reservadas para la Fase 3 y la transcripción automática/IA para la Fase 6; la versión actual no muestra botones ficticios para esas funciones.
+- Escribe `[[` para enlazar una nota con otra. Si no existe, se crea al hacer clic.
+- Cada nota muestra quién la enlaza y a quién enlaza. Si cambias un título, los enlaces se corrigen solos.
+- **Mi cerebro** muestra notas, cursos, carpetas y etiquetas dentro de un cerebro en 3D que puedes girar, acercar y filtrar. Cada cosa tiene su ícono y las conexiones se encienden con pequeños rayos.
+- ¿Prefieres verlo sin el cerebro? El botón **Plano** muestra la misma red extendida, y ahí puedes ordenar los elementos a mano.
+- Etiquetas con `#palabra` dentro del texto o desde el panel de la nota.
 
-## Capturas
+![Notas, carpetas, cursos y etiquetas dentro de un cerebro en 3D](docs/capturas/mi-cerebro.png)
 
-La interfaz fue revisada visualmente a tamaño de escritorio y a 390×844. Las capturas versionadas se añadirán después de ejecutar la aplicación nativa con datos reales, para no documentar una demostración ficticia.
+![La misma red en modo plano](docs/capturas/mapa-plano.png)
+
+### Ordenar cursos
+
+- Módulos y lecciones con progreso, fechas, plataforma, enlace y estado.
+- Pega un temario y Diamnote crea los módulos y las lecciones.
+- Cada lección puede tener su propia nota y el curso guarda sus archivos.
+
+![Un curso con sus módulos y su avance](docs/capturas/curso.png)
+
+### Guardar archivos
+
+- Cualquier tipo de archivo, hasta 100 MB cada uno: elegido, arrastrado o pegado.
+- PDF, imágenes, audio, video y texto se ven dentro de Diamnote; los demás se abren con su programa o se muestran en su carpeta.
+- El buscador (`Ctrl+K`) también encuentra texto dentro de PDF, Word, PowerPoint y archivos de texto.
+
+### Preguntarle a la IA
+
+- Claude responde usando las notas y archivos relacionados, y cita de dónde sacó cada parte.
+- Puedes preguntar por una nota, por un curso o por todo, y guardar la respuesta como nota nueva.
+- Necesita **tu clave de la API de Claude**, que se paga aparte. Sin clave, el resto de Diamnote funciona igual y sin internet.
+
+![Una respuesta con citas a las notas](docs/capturas/ia.png)
+
+_La respuesta de esta captura viene de un servidor de prueba, no de Claude._
+
+### Escribir
+
+- Editor visual: títulos, listas, tareas, tablas, colores, avisos, código e imágenes ajustables. Menú rápido con `/`.
+- Vista previa, modo dividido, índice y secciones plegables.
+- Nota de hoy y plantillas.
+- Guardado automático, también al cerrar la ventana.
+
+### Cuidar tus datos
+
+- Una copia de seguridad diaria (conserva las últimas 10 automáticas) y copias manuales. Puedes guardarlas en una carpeta de Google Drive, OneDrive o un disco externo.
+- Importa una carpeta de Obsidian o de Markdown sin modificar la original.
+- Si editas los `.md` con otro programa, Diamnote lee los cambios al abrir o al sincronizar.
+- Papelera recuperable y tema claro, oscuro o del sistema.
+
+## Atajos
+
+| Atajo      | Acción                        |
+| ---------- | ----------------------------- |
+| `Ctrl + K` | Buscar o ir a cualquier parte |
+| `Ctrl + N` | Nota nueva                    |
+| `Ctrl + J` | Preguntar a la IA             |
+| `Ctrl + S` | Guardar ahora                 |
+| `[[`       | Enlazar una nota              |
+| `/`        | Insertar un bloque            |
+
+## Estado
+
+Versión **2.0.0**, probada en Windows 10 x64. [TESTING.md](docs/TESTING.md) separa lo comprobado de lo pendiente.
+
+- La IA se probó de punta a punta contra un servidor de prueba local. **Falta probarla con una clave real.**
+- No hay versión para Android, macOS ni Linux.
+- No sincroniza entre equipos: la copia en Google Drive es un respaldo, no una sincronización.
+- La bóveda no está cifrada; depende de la protección de tu cuenta de Windows.
+- El instalador no está firmado, así que Windows puede mostrar un aviso al abrirlo.
+- No graba voz ni lee texto dentro de imágenes o PDF escaneados.
 
 ## Tecnologías
 
-- Tauri 2 y Rust 2021.
-- React 19, TypeScript 6 estricto y Vite 8.
-- Tailwind CSS 4 y Lucide Icons.
-- Zustand y Zod.
-- Tiptap 3/ProseMirror con conversión bidireccional a Markdown.
-- React Markdown, remark-gfm y rehype-sanitize.
-- SQLite mediante `rusqlite` con SQLite incorporado.
-- Vitest y React Testing Library.
-
-Las versiones JavaScript exactas están bloqueadas en `pnpm-lock.yaml` y las dependencias Rust en `src-tauri/Cargo.lock`.
+- Tauri 2 y Rust; SQLite con búsqueda de texto completo (FTS5).
+- React 19, TypeScript 6 estricto, Vite 8, Tailwind CSS 4, Zustand y Zod.
+- Tiptap 3/ProseMirror para el editor, Three.js y d3-force para el mapa y PDF.js para leer PDF.
+- SDK de Anthropic para Rust.
+- Vitest, React Testing Library y las pruebas de Cargo.
 
 ## Requisitos para Windows
 
@@ -62,7 +107,7 @@ Las versiones JavaScript exactas están bloqueadas en `pnpm-lock.yaml` y las dep
 pnpm install
 ```
 
-No hay variables secretas ni servicios externos en Fase 1A. `.env.example` documenta este límite.
+No hay variables secretas. La clave de la IA se escribe dentro de la aplicación y queda en el Administrador de credenciales de Windows.
 
 ## Desarrollo
 
@@ -95,73 +140,61 @@ Consulta resultados reales, bloqueos y alcance en [TESTING.md](docs/TESTING.md).
 
 ## Compilar la aplicación de escritorio
 
-Con Rust y Build Tools instalados:
-
 ```powershell
 pnpm tauri build
 ```
 
-Tauri genera el ejecutable y los paquetes dentro de `src-tauri/target/release/bundle`. Para la versión 1.2.0 se generaron y verificaron:
+El resultado queda en `src-tauri/target/release/bundle`:
 
-- `src-tauri/target/release/diamnote.exe`
-- `src-tauri/target/release/bundle/nsis/Diamnote_1.2.0_x64-setup.exe`
-
-El empaquetado MSI continúa como verificación adicional de distribución; el instalador publicado y usado en Windows es NSIS.
+- `nsis/Diamnote_2.0.0_x64-setup.exe`: el instalador recomendado, unos 7 MB.
+- `msi/Diamnote_2.0.0_x64_en-US.msi`: el mismo programa en formato MSI, unos 10 MB.
 
 ## Estructura
 
 ```text
 src/
-├── app/                 composición de la aplicación
-├── application/         validación y casos de uso pequeños
-├── components/          presentación por responsabilidad
-├── domain/              entidades, errores y contratos de repositorio
-├── infrastructure/      adaptadores de comandos Tauri
-├── stores/              estado separado de notas y configuración
-└── styles/              sistema visual responsive
+├── app/                 composición y atajos
+├── application/         enlaces, mapa, temarios, plantillas y validación
+├── components/          editor, cursos, archivos, mapa, IA, navegación
+├── domain/              entidades, errores y contratos
+├── infrastructure/      comunicación con Tauri
+├── stores/              estado de notas, IA, ajustes e interfaz
+└── styles/              diseño claro, oscuro y adaptable
 
 src-tauri/
-├── capabilities/        mínimo privilegio de la ventana
-├── migrations/          esquema SQLite versionado
-└── src/                 comandos, archivos, base de datos y errores
-
-docs/                    decisiones y explicación del sistema
+├── capabilities/        permisos mínimos de la ventana
+├── migrations/          esquema de SQLite
+└── src/                 notas, carpetas, cursos, archivos, IA, copias y bóveda
 ```
 
 ## Dónde se guardan los datos
 
-Tauri usa el directorio de datos de aplicación del sistema para `com.diamnote.app` y crea:
+En Windows, dentro de `%APPDATA%\com.diamnote.app`:
 
 ```text
 vault/
-├── notes/               archivos .md activos
-├── trash/               notas en papelera
-├── assets/              imágenes locales agrupadas por ID de nota
-└── .diamnote/
-    └── diamnote.db       índice y configuración SQLite
+├── notes/               notas .md activas, en sus carpetas
+├── trash/               notas en la papelera
+├── assets/              archivos adjuntos
+├── courses/             un archivo por curso
+└── .diamnote/           índice SQLite
+backups/                 copias de seguridad
 ```
 
-La ruta exacta depende de la plataforma. En Windows se verificó en `%APPDATA%\com.diamnote.app\vault`. La arquitectura no expone rutas absolutas a React. Más detalles en [STORAGE.md](docs/STORAGE.md).
+Más detalles en [STORAGE.md](docs/STORAGE.md).
 
-## Documentación para entender el proyecto
+## Documentación
 
-Empieza por [LEARNING_GUIDE.md](docs/LEARNING_GUIDE.md). Después puedes profundizar en:
+Empieza por [LEARNING_GUIDE.md](docs/LEARNING_GUIDE.md), que explica el proyecto paso a paso. Después:
 
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md): capas y flujo completo.
-- [DATA_MODEL.md](docs/DATA_MODEL.md): tablas, entidades e invariantes.
-- [STORAGE.md](docs/STORAGE.md): cómo se evita perder la versión anterior.
-- [SECURITY.md](docs/SECURITY.md): límites y controles.
-- [PROJECT_PLAN.md](docs/PROJECT_PLAN.md): fases futuras.
-- [KNOWLEDGE_GRAPH.md](docs/KNOWLEDGE_GRAPH.md): diseño de Fase 1B, aún no implementada.
-
-## Limitaciones actuales
-
-- No hay grafo visual, Google Drive, biblioteca general de adjuntos/PDF, cursos, IA, enlaces internos ni backlinks. Solo existe inserción local de imágenes dentro de notas.
-- No existe importación/reconstrucción automática desde Markdown externo todavía.
-- La búsqueda usa `LIKE` parametrizado; FTS se evaluará con mediciones.
-- Android está preparado conceptualmente por Tauri 2, pero no inicializado, compilado ni ejecutado.
-- macOS/iOS requieren un equipo Apple y no fueron verificados.
-- El instalador y el flujo principal se verificaron en Windows 10; las demás plataformas aún requieren pruebas propias.
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): capas y recorrido de los datos.
+- [DATA_MODEL.md](docs/DATA_MODEL.md): tablas y archivos.
+- [STORAGE.md](docs/STORAGE.md): guardado seguro, copias e importación.
+- [SECURITY.md](docs/SECURITY.md): protecciones y límites.
+- [KNOWLEDGE_GRAPH.md](docs/KNOWLEDGE_GRAPH.md): cómo se arma “Mi cerebro”.
+- [AI.md](docs/AI.md): qué se envía a la IA y qué no.
+- [DECISIONS.md](docs/DECISIONS.md): por qué se eligió cada cosa.
+- [PROJECT_PLAN.md](docs/PROJECT_PLAN.md): lo hecho y lo que podría venir.
 
 ## Solución de problemas
 
@@ -173,9 +206,9 @@ Empieza por [LEARNING_GUIDE.md](docs/LEARNING_GUIDE.md). Después puedes profund
 
 **PowerShell bloquea `pnpm.ps1`**: usa `pnpm.cmd` o configura una política de ejecución adecuada a tu equipo.
 
-## Roadmap
+**La IA dice que la clave no sirve**: revisa que la copiaste completa y que tu cuenta de la API tiene saldo.
 
-La próxima fase autorizable es **Fase 1B — Mi cerebro**. No se ha iniciado. Las fases posteriores cubren Drive, cursos/adjuntos, conocimiento conectado, distribución e IA.
+**No aparece un cambio hecho con otro programa**: usa Configuración → Mis datos → Sincronizar.
 
 ---
 

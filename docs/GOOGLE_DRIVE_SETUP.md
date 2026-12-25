@@ -1,9 +1,13 @@
-# Google Drive — planificación de Fase 2
+# Google Drive
 
-No existe integración real ni credenciales de Google en el proyecto actual.
+Diamnote no se conecta a Google ni pide permisos de cuenta.
 
-La fase futura implementará un `CloudStorageProvider` con OAuth para aplicaciones instaladas, PKCE, navegador del sistema y alcance mínimo. Los tokens deberán permanecer en almacenamiento seguro nativo, nunca en `localStorage`, archivos `.env` versionados ni logs.
+## Lo que sí puedes hacer
 
-Drive será respaldo/sincronización de la bóveda local, no una API consultada en cada pulsación. La cola manejará offline, reintentos, hashes, dispositivos, eliminaciones y conflictos conservando ambas versiones.
+En Configuración → Copias → Cambiar carpeta, elige una carpeta de Google Drive para computadores. Las copias de seguridad quedan ahí y Drive las sube. Es un respaldo: no mantiene dos equipos al día.
 
-Antes de comenzar habrá que registrar clientes separados cuando la plataforma lo requiera, definir URIs de retorno Tauri/móvil y crear una matriz de amenazas. Este archivo no es una guía de credenciales porque la fase no está autorizada.
+No pongas la bóveda misma dentro de Drive: la base de datos puede dañarse si se sincroniza mientras está en uso.
+
+## Si se hace una integración directa
+
+Usaría OAuth para aplicaciones instaladas con PKCE, el navegador del sistema y permisos mínimos. Los tokens irían en almacenamiento seguro nativo. Los conflictos conservarían ambas versiones.

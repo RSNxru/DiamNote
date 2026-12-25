@@ -1,6 +1,6 @@
 # Plan del proyecto Diamnote
 
-Diamnote se desarrolla en fases verificables. Una fase posterior no comienza hasta que el usuario la autorice.
+Diamnote se desarrolló en fases. En diciembre de 2026 el usuario autorizó completar la versión 2, que reúne casi todas las que faltaban.
 
 ## Fase 0 — Preparación y arquitectura
 
@@ -38,24 +38,29 @@ Corrige la altura del papel para que crezca con la nota y mejora el contraste de
 
 Mantiene fuera de alcance cualquier interfaz de IA simulada: una experiencia de IA real continúa reservada para la Fase 6.
 
-## Fase 1B — Mi cerebro
+## Versión 2.0 — Mi cerebro
 
-Grafo visual jerárquico derivado de notas y carpetas, con adaptador independiente de la biblioteca visual y posiciones persistentes.
+| Fase original               | Qué se hizo                                                 | Qué quedó fuera                      |
+| --------------------------- | ----------------------------------------------------------- | ------------------------------------ |
+| 1B — Mi cerebro             | Mapa completo con posiciones guardadas                      |                                      |
+| 2 — Google Drive            | Copias en una carpeta de Drive                              | Conexión directa y sincronización    |
+| 3 — Cursos y adjuntos       | Cursos, módulos, lecciones, archivos y visor                | Grabación de voz                     |
+| 4 — Conocimiento conectado  | Enlaces, enlaces recibidos y etiquetas                      | Relaciones manuales sin texto        |
+| 5 — Robustez                | Migraciones, recuperación, copias, importación e instalador | Android y firma del instalador       |
+| 6 — Inteligencia artificial | Preguntas con citas y confirmación                          | Transcripción y conexiones sugeridas |
 
-**No autorizada todavía.** Depende de una Fase 1A estable.
+## Lo que podría venir
 
-## Fases posteriores
-
-1. **Fase 2 — Google Drive:** respaldo y sincronización offline mediante un proveedor desacoplado, con resolución conservadora de conflictos.
-2. **Fase 3 — Cursos y adjuntos:** biblioteca general de cursos, módulos, recursos, PDF, imágenes y certificados. La inserción local básica de imágenes ya existe desde Fase 1A.1.
-3. **Fase 4 — Conocimiento conectado:** enlaces internos, backlinks, etiquetas y relaciones manuales.
-4. **Fase 5 — Distribución y robustez:** instaladores, Android, migraciones, recuperación y diagnóstico.
-5. **Fase 6 — Inteligencia artificial:** procesamiento opcional con fuentes, privacidad y confirmación humana.
+1. Probar la IA con una clave real y ajustar según el uso.
+2. Repaso con tarjetas a partir de las notas.
+3. Notas de voz.
+4. Sincronización entre equipos.
+5. Android.
 
 ## Riesgos transversales
 
 - Diferencias del sistema de archivos entre plataformas.
 - Compilación móvil dependiente de SDK y toolchains externos.
-- Escala de búsqueda y grafo a partir de miles de notas.
+- Escala del mapa a partir de miles de notas; medido solo hasta 600.
 - Conflictos de sincronización entre dispositivos.
 - Accesibilidad del editor y de futuras visualizaciones táctiles.
