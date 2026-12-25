@@ -228,11 +228,11 @@ pub fn delete_attachment(attachment_id: String, state: Shared<'_>) -> Result<(),
     attachments::delete(&state, &attachment_id)
 }
 
-/// Abre el archivo con su programa. Los ejecutables solo se muestran en su carpeta.
+/// Abre documentos conocidos con su programa; cualquier otro tipo solo se muestra en su carpeta.
 #[tauri::command(async)]
 pub fn open_attachment(path: String, app: AppHandle, state: Shared<'_>) -> Result<(), AppError> {
     let file = attachments::resolve(&state, &path)?;
-    if attachments::is_executable(&path) {
+    if !attachments::can_open(&file) {
         return reveal(&app, &file);
     }
     app.opener()

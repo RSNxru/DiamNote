@@ -27,50 +27,15 @@ const TEXT_EXTENSIONS: &[&str] = &[
     "css", "js", "ts", "tsx", "jsx", "py", "rs", "java", "c", "h", "cpp", "cs", "go", "php", "rb",
     "sql", "sh", "ps1", "bat", "srt", "vtt", "tex",
 ];
-/// Se guardan, pero nunca se abren directamente: solo se muestran en su carpeta.
-const EXECUTABLE_EXTENSIONS: &[&str] = &[
-    "exe",
-    "msi",
-    "msix",
-    "appx",
-    "com",
-    "scr",
-    "pif",
-    "bat",
-    "cmd",
-    "ps1",
-    "psm1",
-    "vbs",
-    "vbe",
-    "js",
-    "jse",
-    "wsf",
-    "wsh",
-    "hta",
-    "cpl",
-    "reg",
-    "lnk",
-    "url",
-    "jar",
-    "dll",
-    "sys",
-    "inf",
-    "msc",
-    "chm",
-    "application",
-    "settingcontent-ms",
-    "sh",
-    "py",
-    "pyw",
-    "iso",
-    "img",
-    "vhd",
-    "vhdx",
-    "library-ms",
-    "search-ms",
-    "xll",
-    "appref-ms",
+/// Lo único que se abre con su programa. Lo demás (ejecutables, scripts, accesos
+/// directos, documentos con macros…) solo se muestra en su carpeta.
+const OPENABLE_EXTENSIONS: &[&str] = &[
+    "pdf", "docx", "xlsx", "pptx", "odt", "ods", "odp", "rtf", "epub", "txt", "md", "csv", "tsv",
+    "log", "srt", "vtt", "png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "heic", "avif",
+    "mp3", "wav", "ogg", "opus", "m4a", "flac", "aac", "mp4", "m4v", "webm", "mov", "mkv", "avi",
 ];
+const MAXIMUM_OFFICE_BYTES: u64 = 20 * 1024 * 1024;
+const MAXIMUM_SLIDES: usize = 500;
 
 fn extension(name: &str) -> String {
     Path::new(name)
@@ -87,8 +52,13 @@ pub fn mime_type(name: &str) -> String {
         .to_owned()
 }
 
-pub fn is_executable(name: &str) -> bool {
-    EXECUTABLE_EXTENSIONS.contains(&extension(name).as_str())
+/// Decide por el nombre real en disco, no por la referencia recibida.
+pub fn can_open(file: &Path) -> bool {
+    file.canonicalize().is_ok_and(|real| {
+        real.file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| OPENABLE_EXTENSIONS.contains(&extension(name).as_str()))
+    })
 }
 
 /// Texto buscable de formatos simples y de Office. Los PDF los lee la interfaz.
@@ -123,15 +93,20 @@ fn office_text(extension: &str, bytes: &[u8]) -> Option<String> {
         })
         .collect();
     parts.sort_by_key(|name| (name.len(), name.clone()));
+    parts.truncate(MAXIMUM_SLIDES);
     let mut output = String::new();
+    // Un solo presupuesto para todo el documento: un ZIP pequeño puede expandirse a gigas.
+    let mut remaining = MAXIMUM_OFFICE_BYTES;
     for part in parts {
-        let mut xml = String::new();
+        let mut bytes = Vec::new();
         archive
             .by_name(&part)
             .ok()?
-            .take(20 * 1024 * 1024)
-            .read_to_string(&mut xml)
+            .take(remaining)
+            .read_to_end(&mut bytes)
             .ok()?;
+        remaining -= bytes.len() as u64;
+        let xml = String::from_utf8_lossy(&bytes);
         for piece in xml.split('<').skip(1) {
             let (tag, text) = piece.split_once('>').unwrap_or((piece, ""));
             if tag == "/w:p" || tag == "/a:p" {
@@ -140,6 +115,9 @@ fn office_text(extension: &str, bytes: &[u8]) -> Option<String> {
             output.push_str(text);
         }
         output.push('\n');
+        if remaining == 0 || output.len() >= MAXIMUM_TEXT_CHARACTERS {
+            break;
+        }
     }
     Some(
         output
@@ -377,7 +355,11 @@ pub fn resolve(state: &AppState, reference: &str) -> Result<PathBuf, AppError> {
     let (Some(owner), Some(file), None) = (parts.next(), parts.next(), parts.next()) else {
         return Err(AppError::InvalidPath);
     };
-    if Uuid::parse_str(owner).is_err() || file.is_empty() || file.contains(['\\', ':']) {
+    if Uuid::parse_str(owner).is_err() || file.is_empty()
+        || file.contains(['\\', ':'])
+        // Windows ignora el punto o espacio final: `x.exe.` abriría `x.exe`.
+        || file.ends_with(['.', ' '])
+    {
         return Err(AppError::InvalidPath);
     }
     safe_join(&state.assets_path, &format!("{owner}/{file}"))
@@ -518,6 +500,8 @@ mod tests {
             format!("/assets/{owner}/../../vault/x"),
             format!("/assets/{owner}/.."),
             format!("/assets/{owner}/C:x"),
+            format!("/assets/{owner}/x.exe."),
+            format!("/assets/{owner}/x.exe "),
             "/notes/a.md".to_owned(),
             format!("/assets/{owner}/a\\b"),
         ] {
@@ -525,7 +509,46 @@ mod tests {
         }
         let saved = save(&state, "note", &owner, "..\\..\\malo.exe", b"x").expect("save");
         assert_eq!(saved.file_name, "malo.exe");
-        assert!(is_executable(&saved.file_name));
+        assert!(!can_open(&resolve(&state, &saved.path).expect("path")));
+    }
+
+    #[test]
+    fn only_known_documents_open_directly() {
+        let (_directory, state) = test_state();
+        let owner = note(&state);
+        for (name, allowed) in [
+            ("guia.PDF", true),
+            ("clase.mp3", true),
+            ("macro.docm", false),
+            ("atajo.lnk", false),
+            ("script.py", false),
+            ("pagina.html", false),
+            ("sin-extension", false),
+        ] {
+            let saved = save(&state, "note", &owner, name, b"x").expect("save");
+            let file = resolve(&state, &saved.path).expect("path");
+            assert_eq!(can_open(&file), allowed, "{name}");
+        }
+    }
+
+    #[test]
+    fn office_text_stops_at_one_shared_limit() {
+        use std::io::Write;
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        let mut archive = zip::ZipWriter::new(&mut bytes);
+        let slide = format!("<a:p>{}</a:p>", "a".repeat(9 * 1024 * 1024));
+        for index in 0..5 {
+            archive
+                .start_file(
+                    format!("ppt/slides/slide{index}.xml"),
+                    zip::write::SimpleFileOptions::default(),
+                )
+                .expect("entry");
+            archive.write_all(slide.as_bytes()).expect("slide");
+        }
+        archive.finish().expect("zip");
+        let text = extract_text("bomba.pptx", bytes.get_ref()).expect("text");
+        assert_eq!(text.chars().count(), MAXIMUM_TEXT_CHARACTERS);
     }
 
     #[test]
