@@ -1,4 +1,12 @@
-# Diamnote 1.2.0 — Notas mejoradas
+<img src=".github/banner.png" alt="Diamnote: notas Markdown que viven en tu computador" width="100%">
+
+# Diamnote
+
+![Tauri](https://img.shields.io/badge/Tauri-B8860B?style=flat-square&logo=tauri&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-8B4513?style=flat-square&logo=rust&logoColor=white)
+![React](https://img.shields.io/badge/React-149ECA?style=flat-square&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
 
 Diamnote transforma tus notas en la base de un cerebro digital personal. En la fase actual permite organizar conocimiento como archivos Markdown locales, con SQLite como índice rápido, una interfaz responsive y una arquitectura preparada para crecer sin entregar el control de los datos a un servidor.
 
@@ -168,3 +176,7 @@ Empieza por [LEARNING_GUIDE.md](docs/LEARNING_GUIDE.md). Después puedes profund
 ## Roadmap
 
 La próxima fase autorizable es **Fase 1B — Mi cerebro**. No se ha iniciado. Las fases posteriores cubren Drive, cursos/adjuntos, conocimiento conectado, distribución e IA.
+
+---
+
+Hecho por [Jesús Ríos Valdivia](https://github.com/RSNxru). Más proyectos en [nxru.me](https://www.nxru.me).
