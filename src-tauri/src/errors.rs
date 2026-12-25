@@ -21,14 +21,24 @@ pub enum AppError {
     DatabaseFailed,
     #[error("No fue posible eliminar el archivo.")]
     DeleteFailed,
-    #[error("La imagen no es un archivo PNG, JPG, GIF o WebP válido.")]
-    InvalidImage,
-    #[error("La imagen supera el límite permitido de 10 MB.")]
-    ImageTooLarge,
-    #[error("No se encontró la imagen local solicitada.")]
-    ImageNotFound,
     #[error("No fue posible preparar el almacenamiento local.")]
     InitializationFailed,
+    #[error("No se encontró el archivo adjunto.")]
+    AttachmentNotFound,
+    #[error("El archivo supera el límite permitido de 100 MB.")]
+    FileTooLarge,
+    #[error("No se encontró el curso solicitado.")]
+    CourseNotFound,
+    #[error("El archivo elegido no es una copia de seguridad válida de Diamnote.")]
+    InvalidBackup,
+    #[error("No fue posible crear la copia de seguridad.")]
+    BackupFailed,
+    #[error("Agrega tu clave de Claude en Configuración para usar la IA.")]
+    AiKeyMissing,
+    #[error("No fue posible usar el almacén de claves de Windows.")]
+    KeyStoreFailed,
+    #[error("{0}")]
+    Ai(String),
 }
 
 impl AppError {
@@ -43,10 +53,15 @@ impl AppError {
             Self::WriteFailed => "WRITE_FAILED",
             Self::DatabaseFailed => "DATABASE_FAILED",
             Self::DeleteFailed => "DELETE_FAILED",
-            Self::InvalidImage => "INVALID_IMAGE",
-            Self::ImageTooLarge => "IMAGE_TOO_LARGE",
-            Self::ImageNotFound => "IMAGE_NOT_FOUND",
             Self::InitializationFailed => "DATABASE_FAILED",
+            Self::AttachmentNotFound => "ATTACHMENT_NOT_FOUND",
+            Self::FileTooLarge => "FILE_TOO_LARGE",
+            Self::CourseNotFound => "COURSE_NOT_FOUND",
+            Self::InvalidBackup => "INVALID_BACKUP",
+            Self::BackupFailed => "BACKUP_FAILED",
+            Self::AiKeyMissing => "AI_KEY_MISSING",
+            Self::KeyStoreFailed => "KEY_STORE_FAILED",
+            Self::Ai(_) => "AI_FAILED",
         }
     }
 }
