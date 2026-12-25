@@ -1,79 +1,152 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { FilePlus2, FolderPlus, Menu, Sparkles, X } from "lucide-react";
-import type { Folder } from "@/domain/entities/folder";
-import type { EditorMode, Note, NoteListFilter } from "@/domain/entities/note";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import {
+  CalendarDays,
+  FilePlus2,
+  GraduationCap,
+  Menu,
+  Search,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { AiPanel } from "@/components/ai/AiPanel";
 import { DiamondLogo } from "@/components/common/DiamondLogo";
 import { Modal } from "@/components/common/Modal";
-import type { NoteEditorHandle } from "@/components/editor/NoteEditor";
-import { FolderTree } from "@/components/navigation/FolderTree";
+import { CoursesView } from "@/components/courses/CoursesView";
+import { AttachmentViewer } from "@/components/files/AttachmentViewer";
+import { FilesView } from "@/components/files/FilesView";
+import { CommandPalette } from "@/components/navigation/CommandPalette";
+import {
+  FolderModal,
+  type FolderDialog,
+} from "@/components/navigation/FolderModal";
 import { MobileNavigation } from "@/components/navigation/MobileNavigation";
-import { Sidebar } from "@/components/navigation/Sidebar";
+import { KnowledgeAreas, Sidebar } from "@/components/navigation/Sidebar";
 import { NoteInfo } from "@/components/notes/NoteInfo";
 import { NoteList } from "@/components/notes/NoteList";
 import { SettingsModal } from "@/components/settings/SettingsModal";
-import { invokeNative } from "@/infrastructure/tauri/invoke";
+import { plural } from "@/lib/format";
+import { isTauri } from "@tauri-apps/api/core";
+import { vaultRepository } from "@/lib/repositories";
 import { useNotesStore } from "@/stores/notes-store";
 import { useSettingsStore } from "@/stores/settings-store";
+import { savePending, useUiStore } from "@/stores/ui-store";
 
-type FolderDialog =
-  | { mode: "create"; parentId: string | null }
-  | { mode: "rename"; folder: Folder };
+const NoteEditor = lazy(async () => ({
+  default: (await import("@/components/editor/NoteEditor")).NoteEditor,
+}));
+const BrainView = lazy(async () => ({
+  default: (await import("@/components/brain/BrainView")).BrainView,
+}));
 
-const NoteEditor = lazy(async () => {
-  const module = await import("@/components/editor/NoteEditor");
-  return { default: module.NoteEditor };
-});
-
-const filterTitle: Record<NoteListFilter, string> = {
-  all: "Notas",
-  recent: "Recientes",
-  favorites: "Favoritos",
-  trash: "Papelera",
+const start = async () => {
+  const notes = useNotesStore.getState();
+  let notice: string | null = null;
+  try {
+    const { recovered, sync } = await vaultRepository.initialize();
+    const changes = sync.added + sync.updated + sync.restored;
+    if (recovered)
+      notice =
+        "El índice estaba dañado y se reconstruyó desde tus archivos. Tus notas están completas.";
+    else if (changes)
+      notice = `Se leyeron ${plural(changes, "cambio hecho", "cambios hechos")} fuera de Diamnote.`;
+  } catch (error) {
+    notes.report(error);
+  }
+  await Promise.all([notes.refresh(), useSettingsStore.getState().load()]);
+  if (notice) notes.notify(notice);
+  void useUiStore
+    .getState()
+    .setView(useSettingsStore.getState().settings.initialView);
+  void useNotesStore.getState().indexPendingPdfs();
 };
+
+function Welcome() {
+  const hasNotes = useNotesStore((state) => state.notes.length > 0);
+  const isTrash = useUiStore((state) => state.filter.kind === "trash");
+  const { newNote, openDaily, setView, setFilter } = useUiStore.getState();
+  return (
+    <section className="welcome-panel">
+      <span className="welcome-gem">
+        <Sparkles size={29} />
+      </span>
+      <h2>
+        {hasNotes
+          ? "¿Qué vamos a aprender hoy?"
+          : "Construye tu cerebro digital."}
+      </h2>
+      <p>
+        {hasNotes
+          ? "Abre una nota de la lista, o empieza algo nuevo. Con [[ conectas una nota con otra."
+          : "Escribe una nota y conéctala con otras usando [[. Tus ideas se van uniendo solas en el mapa."}
+      </p>
+      <div className="flex flex-wrap justify-center gap-3">
+        {isTrash ? (
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => void setFilter({ kind: "all" })}
+          >
+            Volver a mis notas
+          </button>
+        ) : (
+          <>
+            <button
+              className="primary-button"
+              type="button"
+              onClick={() => void newNote()}
+            >
+              <FilePlus2 size={17} />{" "}
+              {hasNotes ? "Nueva nota" : "Crear mi primera nota"}
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => void openDaily()}
+            >
+              <CalendarDays size={17} /> Nota de hoy
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => void setView("courses")}
+            >
+              <GraduationCap size={17} /> Mis cursos
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
 
 export function App() {
   const notes = useNotesStore((state) => state.notes);
-  const folders = useNotesStore((state) => state.folders);
-  const selectedNoteId = useNotesStore((state) => state.selectedNoteId);
-  const filter = useNotesStore((state) => state.filter);
-  const query = useNotesStore((state) => state.query);
-  const isLoading = useNotesStore((state) => state.isLoading);
-  const error = useNotesStore((state) => state.error);
-  const initialize = useNotesStore((state) => state.initialize);
-  const selectNote = useNotesStore((state) => state.selectNote);
-  const setFilter = useNotesStore((state) => state.setFilter);
-  const search = useNotesStore((state) => state.search);
-  const createNote = useNotesStore((state) => state.createNote);
-  const createFolder = useNotesStore((state) => state.createFolder);
-  const renameFolder = useNotesStore((state) => state.renameFolder);
-  const moveNote = useNotesStore((state) => state.moveNote);
-  const restoreNote = useNotesStore((state) => state.restoreNote);
-  const deleteNote = useNotesStore((state) => state.deleteNote);
-  const clearError = useNotesStore((state) => state.clearError);
+  const notesError = useNotesStore((state) => state.error);
+  const notice = useNotesStore((state) => state.notice);
   const settings = useSettingsStore((state) => state.settings);
   const settingsError = useSettingsStore((state) => state.error);
-  const loadSettings = useSettingsStore((state) => state.load);
-  const clearSettingsError = useSettingsStore((state) => state.clearError);
-  const [editorMode, setEditorMode] = useState<EditorMode>("edit");
+  const updateSetting = useSettingsStore((state) => state.update);
+  const view = useUiStore((state) => state.view);
+  const selectedNoteId = useUiStore((state) => state.selectedNoteId);
+  const editorMode = useUiStore((state) => state.editorMode);
+  const viewer = useUiStore((state) => state.viewer);
+  const paletteOpen = useUiStore((state) => state.paletteOpen);
+  const aiOpen = useUiStore((state) => state.aiOpen);
+  const { setPaletteOpen, setEditorMode, openNote, newNote } =
+    useUiStore.getState();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [foldersOpen, setFoldersOpen] = useState(false);
+  const [areasOpen, setAreasOpen] = useState(false);
   const [folderDialog, setFolderDialog] = useState<FolderDialog | null>(null);
-  const [folderName, setFolderName] = useState("");
-  const [deleteCandidate, setDeleteCandidate] = useState<Note | null>(null);
-  const editorRef = useRef<NoteEditorHandle>(null);
-  const selectedNote = notes.find((note) => note.id === selectedNoteId) ?? null;
+  const note =
+    view === "notes"
+      ? notes.find((candidate) => candidate.id === selectedNoteId)
+      : undefined;
+  const error = notesError ?? settingsError;
 
   useEffect(() => {
-    const start = async () => {
-      try {
-        await invokeNative("initialize_app");
-      } catch {
-        // initialize() below exposes the actionable native-storage message.
-      }
-      await Promise.all([initialize(), loadSettings()]);
-    };
     void start();
-  }, [initialize, loadSettings]);
+  }, []);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -85,320 +158,201 @@ export function App() {
     return () => media.removeEventListener("change", applySystemTheme);
   }, [settings.theme]);
 
-  const flushAnd = async (action: () => void | Promise<void>) => {
-    const saved = await editorRef.current?.flush();
-    if (saved === false) return;
-    await action();
-  };
-
-  const changeFilter = (next: NoteListFilter) => {
-    void flushAnd(async () => {
-      selectNote(null);
-      await setFilter(next);
+  useEffect(() => {
+    if (!isTauri()) return;
+    // Al cerrar la ventana se guarda antes lo último que se escribió.
+    const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
+      if (!(await savePending())) event.preventDefault();
     });
-  };
+    return () => void unlisten.then((stop) => stop());
+  }, []);
 
-  const chooseNote = (note: Note) => {
-    if (note.id === selectedNoteId) return;
-    void flushAnd(() => {
-      selectNote(note.id);
-      setEditorMode("edit");
-    });
-  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey)
+        return;
+      const ui = useUiStore.getState();
+      const shortcuts: Record<string, () => void> = {
+        k: () => ui.setPaletteOpen(!ui.paletteOpen),
+        n: () =>
+          void ui.newNote(
+            ui.filter.kind === "folder"
+              ? { folderId: ui.filter.folderId }
+              : undefined,
+          ),
+        j: () => ui.setAiOpen(!ui.aiOpen),
+      };
+      const action = shortcuts[event.key.toLowerCase()];
+      if (!action) return;
+      event.preventDefault();
+      action();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
-  const openFolderDialog = (dialog: FolderDialog) => {
-    setFolderName(dialog.mode === "rename" ? dialog.folder.name : "");
-    setFolderDialog(dialog);
-  };
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => useNotesStore.getState().notify(null), 7000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
-  const submitFolder = async () => {
-    if (!folderDialog) return;
-    if (folderDialog.mode === "create") {
-      const result = await createFolder({
-        name: folderName,
-        parentId: folderDialog.parentId,
-      });
-      if (result) setFolderDialog(null);
-    } else {
-      await renameFolder(folderDialog.folder.id, folderName);
-      if (!useNotesStore.getState().error) setFolderDialog(null);
-    }
-  };
-
-  const makeNote = (folderId: string | null = null) => {
-    setFoldersOpen(false);
-    void flushAnd(async () => {
-      await createNote(folderId);
-      setEditorMode("edit");
-    });
-  };
+  // Una carpeta o etiqueta elegida en el menú móvil muestra sus notas al tiro.
+  const filter = useUiStore((state) => state.filter);
+  useEffect(() => setAreasOpen(false), [filter, selectedNoteId]);
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${aiOpen ? "has-ai" : ""}`}>
       <Sidebar
-        filter={filter}
-        folders={folders}
-        onFilter={changeFilter}
-        onCreateNote={makeNote}
-        onCreateFolder={(parentId = null) =>
-          openFolderDialog({ mode: "create", parentId })
-        }
-        onRenameFolder={(folder) =>
-          openFolderDialog({ mode: "rename", folder })
-        }
+        onFolder={setFolderDialog}
         onSettings={() => setSettingsOpen(true)}
       />
 
-      <main className={`app-main ${selectedNote ? "mobile-editor-open" : ""}`}>
+      <main
+        className={`app-main view-${view} ${note ? "mobile-editor-open" : ""}`}
+      >
         <header className="mobile-header mobile-only">
           <DiamondLogo compact />
-          <strong>
-            {selectedNote ? selectedNote.title : filterTitle[filter]}
-          </strong>
+          <strong>{note?.title ?? "Diamnote"}</strong>
           <button
             className="icon-button"
             type="button"
-            onClick={() => setFoldersOpen(true)}
-            aria-label="Abrir carpetas"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Buscar"
+          >
+            <Search size={20} />
+          </button>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={() => setAreasOpen(true)}
+            aria-label="Abrir carpetas y etiquetas"
           >
             <Menu size={20} />
           </button>
         </header>
 
-        <NoteList
-          notes={notes}
-          selectedId={selectedNoteId}
-          filter={filter}
-          query={query}
-          isLoading={isLoading}
-          onSearch={(value) => void search(value)}
-          onSelect={chooseNote}
-          onRestore={(id) => void restoreNote(id)}
-          onDelete={setDeleteCandidate}
-        />
-
-        <section className="workspace-area">
-          {selectedNote ? (
-            <>
-              <Suspense
-                fallback={
-                  <div className="list-empty flex-1">Preparando el editor…</div>
-                }
-              >
-                <NoteEditor
-                  ref={editorRef}
-                  note={selectedNote}
-                  mode={editorMode}
-                  onModeChange={setEditorMode}
-                  onBack={() => void flushAnd(() => selectNote(null))}
-                />
-              </Suspense>
-              {settings.showInfoPanel && !selectedNote.isDeleted && (
-                <NoteInfo
-                  note={selectedNote}
-                  folders={folders}
-                  onMove={(folderId) =>
-                    void flushAnd(() => moveNote(selectedNote.id, folderId))
-                  }
-                />
-              )}
-            </>
-          ) : (
-            <section className="welcome-panel">
-              <span className="welcome-gem">
-                <Sparkles size={29} />
-              </span>
-              <p className="eyebrow">Tu espacio local-first</p>
-              <h2>Construye tu cerebro digital.</h2>
-              <p>
-                Cada carpeta será un área de conocimiento. Cada nota, una nueva
-                neurona que permanece bajo tu control.
-              </p>
-              {filter === "trash" ? (
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => changeFilter("all")}
-                >
-                  Volver a mis notas
-                </button>
-              ) : (
-                <div className="flex flex-wrap justify-center gap-3">
-                  <button
-                    className="primary-button"
-                    type="button"
-                    onClick={() => makeNote(null)}
-                  >
-                    <FilePlus2 size={17} /> Crear mi primera nota
-                  </button>
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    onClick={() =>
-                      openFolderDialog({ mode: "create", parentId: null })
+        {view === "notes" && <NoteList />}
+        <Suspense
+          fallback={<div className="list-empty flex-1">Preparando…</div>}
+        >
+          {view === "courses" && <CoursesView />}
+          {view === "files" && <FilesView />}
+          {view === "brain" && <BrainView />}
+          {view === "notes" && (
+            <section className="workspace-area">
+              {note ? (
+                <>
+                  <NoteEditor
+                    key={note.id}
+                    note={note}
+                    mode={editorMode}
+                    infoOpen={settings.showInfoPanel}
+                    onModeChange={setEditorMode}
+                    onToggleInfo={() =>
+                      void updateSetting(
+                        "showInfoPanel",
+                        !settings.showInfoPanel,
+                      )
                     }
-                  >
-                    <FolderPlus size={17} /> Crear una carpeta
-                  </button>
-                </div>
+                    onBack={() => void openNote(null)}
+                  />
+                  {settings.showInfoPanel && !aiOpen && (
+                    <NoteInfo note={note} />
+                  )}
+                </>
+              ) : (
+                <Welcome />
               )}
             </section>
           )}
-        </section>
+        </Suspense>
 
-        {!selectedNote && (
-          <button
-            className="fab mobile-only"
-            type="button"
-            onClick={() => makeNote(null)}
-            aria-label="Nueva nota"
-          >
-            <FilePlus2 size={23} />
-          </button>
-        )}
-        {!selectedNote && (
-          <MobileNavigation
-            filter={filter}
-            onFilter={changeFilter}
-            onFolders={() => setFoldersOpen(true)}
-            onSettings={() => setSettingsOpen(true)}
-          />
+        {!note && (
+          <>
+            {view === "notes" && (
+              <button
+                className="fab mobile-only"
+                type="button"
+                onClick={() => void newNote()}
+                aria-label="Nueva nota"
+              >
+                <FilePlus2 size={23} />
+              </button>
+            )}
+            <MobileNavigation
+              onFolders={() => setAreasOpen(true)}
+              onSettings={() => setSettingsOpen(true)}
+            />
+          </>
         )}
       </main>
+      {aiOpen && <AiPanel />}
 
-      {(error ?? settingsError) && (
-        <div className="toast-error" role="alert">
-          <span>{error ?? settingsError}</span>
+      {paletteOpen && (
+        <CommandPalette onSettings={() => setSettingsOpen(true)} />
+      )}
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+      {areasOpen && (
+        <Modal title="Carpetas y etiquetas" onClose={() => setAreasOpen(false)}>
+          <KnowledgeAreas onFolder={setFolderDialog} />
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => {
+                setAreasOpen(false);
+                void useUiStore.getState().setView("files");
+              }}
+            >
+              Archivos
+            </button>
+            <button
+              className="ghost-button"
+              type="button"
+              onClick={() =>
+                void useUiStore.getState().setFilter({ kind: "trash" })
+              }
+            >
+              Abrir papelera
+            </button>
+          </div>
+        </Modal>
+      )}
+      {folderDialog && (
+        <FolderModal
+          key={folderDialog.mode}
+          dialog={folderDialog}
+          onChange={setFolderDialog}
+        />
+      )}
+      {viewer && <AttachmentViewer key={viewer.id} attachment={viewer} />}
+
+      {(error ?? notice) && (
+        <div
+          className={`toast ${error ? "toast-error" : ""}`}
+          role={error ? "alert" : "status"}
+          popover="manual"
+          ref={(element) => {
+            // En la capa superior, para que se lea también sobre una ventana abierta.
+            if (element && !element.matches(":popover-open"))
+              element.showPopover?.();
+          }}
+          key={error ?? notice}
+        >
+          <span>{error ?? notice}</span>
           <button
             type="button"
             onClick={() => {
-              clearError();
-              clearSettingsError();
+              useNotesStore.getState().clearError();
+              useNotesStore.getState().notify(null);
+              useSettingsStore.getState().clearError();
             }}
-            aria-label="Cerrar error"
+            aria-label="Cerrar aviso"
           >
             <X size={17} />
           </button>
         </div>
-      )}
-
-      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
-
-      {foldersOpen && (
-        <Modal
-          title="Áreas de conocimiento"
-          onClose={() => setFoldersOpen(false)}
-          footer={
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={() =>
-                openFolderDialog({ mode: "create", parentId: null })
-              }
-            >
-              <FolderPlus size={16} /> Nueva carpeta
-            </button>
-          }
-        >
-          <FolderTree
-            folders={folders}
-            onCreateNote={makeNote}
-            onCreateChild={(parentId) =>
-              openFolderDialog({ mode: "create", parentId })
-            }
-            onRename={(folder) => openFolderDialog({ mode: "rename", folder })}
-          />
-          <button
-            className="mt-5 text-sm text-danger"
-            type="button"
-            onClick={() => {
-              setFoldersOpen(false);
-              changeFilter("trash");
-            }}
-          >
-            Abrir papelera
-          </button>
-        </Modal>
-      )}
-
-      {folderDialog && (
-        <Modal
-          title={
-            folderDialog.mode === "create"
-              ? folderDialog.parentId
-                ? "Nueva subcarpeta"
-                : "Nueva carpeta"
-              : "Renombrar carpeta"
-          }
-          onClose={() => setFolderDialog(null)}
-          footer={
-            <>
-              <button
-                className="ghost-button"
-                type="button"
-                onClick={() => setFolderDialog(null)}
-              >
-                Cancelar
-              </button>
-              <button
-                className="primary-button"
-                type="button"
-                onClick={() => void submitFolder()}
-                disabled={!folderName.trim()}
-              >
-                Guardar
-              </button>
-            </>
-          }
-        >
-          <label className="form-field">
-            Nombre
-            <input
-              autoFocus
-              value={folderName}
-              maxLength={200}
-              onChange={(event) => setFolderName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") void submitFolder();
-              }}
-              placeholder="Ej. Informática"
-            />
-          </label>
-        </Modal>
-      )}
-
-      {deleteCandidate && (
-        <Modal
-          title="Eliminar definitivamente"
-          onClose={() => setDeleteCandidate(null)}
-          footer={
-            <>
-              <button
-                className="ghost-button"
-                type="button"
-                onClick={() => setDeleteCandidate(null)}
-              >
-                Cancelar
-              </button>
-              <button
-                className="danger-button"
-                type="button"
-                onClick={async () => {
-                  await deleteNote(deleteCandidate.id);
-                  setDeleteCandidate(null);
-                }}
-              >
-                Eliminar para siempre
-              </button>
-            </>
-          }
-        >
-          <p className="leading-relaxed text-muted">
-            Esta acción eliminará{" "}
-            <strong className="text-ink">{deleteCandidate.title}</strong> y su
-            archivo Markdown. No se puede deshacer.
-          </p>
-        </Modal>
       )}
     </div>
   );

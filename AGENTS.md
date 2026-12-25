@@ -2,10 +2,9 @@
 
 ## Forma de trabajo
 
-- Trabaja por fases y detente al completar la fase autorizada.
-- La fase actual y el próximo paso permitido se encuentran en `docs/CURRENT_PHASE.md`.
+- El estado actual se encuentra en `docs/CURRENT_PHASE.md`.
 - Inspecciona el repositorio y el estado de Git antes de borrar o reemplazar archivos.
-- No avances a una fase posterior sin autorización explícita del usuario.
+- No hagas push, merge ni publiques versiones sin autorización explícita del usuario.
 - Ejecuta las pruebas, el lint, el typecheck y las compilaciones aplicables.
 - No declares una verificación aprobada si no se ejecutó realmente.
 - Actualiza la documentación y el changelog después de cada entrega.
@@ -17,8 +16,9 @@
 - Los archivos Markdown son la fuente recuperable del contenido y SQLite es el índice.
 - No conviertas el contenido a un formato propietario ni borres campos del usuario en silencio.
 - No guardes secretos, tokens, credenciales ni contenido completo de notas en logs.
-- No implementes Google Drive antes de la Fase 2.
-- No implementes IA antes de la Fase 6.
+- La clave de la IA vive en el Administrador de credenciales; nunca llega a la interfaz, a la bóveda ni a las copias.
+- La IA solo recibe contenido cuando el usuario pregunta y nunca modifica notas por su cuenta.
+- Para probar usa `DIAMNOTE_DATA_DIR` con una carpeta temporal; nunca la bóveda real.
 - El grafo no debe controlar la persistencia de notas.
 - Valida rutas, aplica mínimo privilegio y confirma eliminaciones definitivas.
 

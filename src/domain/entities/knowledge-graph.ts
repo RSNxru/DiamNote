@@ -1,47 +1,24 @@
 export type KnowledgeNodeType =
-  | "knowledge_area"
-  | "folder"
-  | "note"
-  | "course"
-  | "module"
-  | "attachment"
-  | "certificate";
+  "note" | "folder" | "tag" | "course" | "missing";
 
 export type KnowledgeNode = {
+  /** Estable entre sesiones: `tipo:identificador`. */
   id: string;
   entityId: string;
   type: KnowledgeNodeType;
   title: string;
-  parentId: string | null;
-  relativePath: string | null;
-  createdAt: string;
-  updatedAt: string;
+  degree: number;
 };
 
 export type KnowledgeEdgeType =
-  | "contains"
-  | "links_to"
-  | "tag_related"
-  | "course_material"
-  | "semantic_related";
+  "contains" | "links_to" | "tagged" | "course_material";
 
 export type KnowledgeEdge = {
-  id: string;
-  sourceNodeId: string;
-  targetNodeId: string;
+  source: string;
+  target: string;
   type: KnowledgeEdgeType;
-};
-
-export type GraphPosition = {
-  nodeId: string;
-  x: number;
-  y: number;
-  updatedAt: string;
 };
 
 export type KnowledgeGraph = { nodes: KnowledgeNode[]; edges: KnowledgeEdge[] };
 
-export interface KnowledgeGraphService {
-  buildFromHierarchy(): Promise<KnowledgeGraph>;
-  focusNode(nodeId: string): Promise<void>;
-}
+export type GraphPosition = { nodeId: string; x: number; y: number };

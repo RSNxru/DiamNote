@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Capacidad mínima para la ventana principal de Diamnote",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-destroy"]
 }

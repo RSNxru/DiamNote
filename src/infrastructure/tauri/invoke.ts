@@ -1,43 +1,35 @@
-import { invoke } from "@tauri-apps/api/core";
-import type { DomainErrorCode } from "@/domain/errors/domain-error";
+import {
+  invoke,
+  isTauri,
+  type InvokeArgs,
+  type InvokeOptions,
+} from "@tauri-apps/api/core";
 import { DomainError } from "@/domain/errors/domain-error";
 
-type NativeError = { code?: string; message?: string };
-
-const knownCodes = new Set<DomainErrorCode>([
-  "NOTE_NOT_FOUND",
-  "FOLDER_NOT_FOUND",
-  "INVALID_PATH",
-  "WRITE_FAILED",
-  "DATABASE_FAILED",
-  "DUPLICATE_FOLDER",
-  "FOLDER_CYCLE",
-  "DELETE_FAILED",
-  "CONFLICT",
-]);
-
 const toDomainError = (error: unknown): DomainError => {
-  const candidate = error as NativeError;
-  if (candidate && typeof candidate === "object") {
-    if (knownCodes.has(candidate.code as DomainErrorCode)) {
-      return new DomainError(
-        candidate.code as DomainErrorCode,
-        candidate.message ?? "No fue posible completar la operación local.",
-      );
-    }
+  if (!isTauri())
+    return new DomainError(
+      "NATIVE_UNAVAILABLE",
+      "El almacenamiento local necesita la aplicación de escritorio. Inicia Diamnote con “pnpm tauri dev”.",
+    );
+  if (error && typeof error === "object") {
+    const { code, message } = error as { code?: unknown; message?: unknown };
+    if (typeof code === "string" && typeof message === "string")
+      return new DomainError(code, message);
   }
   return new DomainError(
-    "NATIVE_UNAVAILABLE",
-    "El almacenamiento local necesita la aplicación de escritorio. Inicia Diamnote con “pnpm tauri dev”.",
+    "UNKNOWN",
+    "No fue posible completar la operación local.",
   );
 };
 
 export const invokeNative = async <T>(
   command: string,
-  args?: Record<string, unknown>,
+  args?: InvokeArgs,
+  options?: InvokeOptions,
 ): Promise<T> => {
   try {
-    return await invoke<T>(command, args);
+    return await invoke<T>(command, args, options);
   } catch (error) {
     throw toDomainError(error);
   }

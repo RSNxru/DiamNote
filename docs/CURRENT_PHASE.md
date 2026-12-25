@@ -1,38 +1,29 @@
-# Estado de la fase actual
+# Estado actual
 
-## Fase activa
+Versión del código: **2.0.0 — Mi cerebro** (25 de diciembre de 2026).
 
-Fase 0 — Preparación y arquitectura, seguida por Fase 1A — Núcleo local de notas.
+## Alcance de la versión 2
 
-## Objetivos
+El usuario autorizó completar Diamnote como un cuaderno personal al estilo de Obsidian o Notion: cursos ordenados, notas unidas como neuronas, archivos de cualquier tipo y consultas a la IA.
 
-- Construir una aplicación local-first funcional sobre Tauri 2, React y TypeScript.
-- Persistir cada nota como Markdown recuperable e indexarla en SQLite.
-- Ofrecer carpetas, búsqueda, favoritos, recientes, papelera, temas y editor responsive.
-- Verificar cada capa con las herramientas disponibles.
+| Área                                 | Estado                                   |
+| ------------------------------------ | ---------------------------------------- |
+| Notas, carpetas, papelera y editor   | Listo                                    |
+| Enlaces, etiquetas y “Mi cerebro”    | Listo                                    |
+| Cursos                               | Listo                                    |
+| Archivos, visor y búsqueda           | Listo                                    |
+| Copias, importación y sincronización | Listo                                    |
+| Preguntas a la IA                    | Listo; falta probarlo con una clave real |
+| Instalador de Windows                | Ver [TESTING.md](TESTING.md)             |
 
-## Completado
+## Fuera de esta versión
 
-- Inspección inicial: repositorio Git vacío, Node 24 y pnpm 11 disponibles.
-- Plan y reglas de contribución iniciales.
-- Implementación del frontend y arquitectura de Fase 0.
-- Implementación funcional de Fase 1A en React y comandos Tauri/Rust.
-- Typecheck, lint, pruebas frontend, build y revisión visual responsive.
-- Instalación de Rust/Cargo, MSVC 14.44 y Windows SDK 10.0.26100.
-- Rustfmt, Clippy con advertencias como error y cuatro pruebas Rust aprobadas.
-- Ejecución nativa, guardado real Markdown + SQLite y relanzamiento del ejecutable de producción.
-- Build de Windows con ejecutable, instalador MSI e instalador NSIS.
-- Documentación técnica y guía pedagógica en español.
+- Sincronización entre equipos y conexión directa con Google Drive.
+- Android, macOS y Linux.
+- Grabación de voz, transcripción y lectura de texto en imágenes.
+- Repaso espaciado con tarjetas.
+- Cifrado de la bóveda y firma del instalador.
 
-## Pendiente
+## Siguiente paso
 
-- Ampliar la automatización end-to-end y las pruebas de volumen antes de una distribución pública.
-- Inicializar y verificar Android cuando esa plataforma pase a estar en alcance.
-
-## Bloqueos de entorno conocidos
-
-- No hay bloqueos para continuar el desarrollo de escritorio en este equipo.
-
-## Próximo paso permitido
-
-Detenerse en Fase 1A y solicitar autorización antes de iniciar **Fase 1B — Mi cerebro**; no iniciar esa fase automáticamente.
+Usar la aplicación con notas reales y probar la IA con la clave del usuario. Publicar, fusionar o subir cambios requiere su autorización.

@@ -12,11 +12,27 @@ UUID, nombre visible, padre opcional, ruta relativa y fechas. La relación autor
 
 ### AppSetting
 
-Clave, JSON serializado y fecha. En Fase 1A guarda tema, tamaño de texto, panel informativo y vista inicial (`notes`).
+Clave, JSON serializado y fecha: apariencia, modelo de IA, aceptación del aviso de privacidad y carpeta de copias. La clave de la IA **no** está aquí.
 
-## Entidades preparadas
+### Course
 
-`tags`, `note_tags` y `graph_positions` existen en la migración para metadatos básicos y Fase 1B/4. Todavía no se presentan como funciones completas.
+Vive en `courses/*.md`, no en SQLite. El front matter guarda plataforma, enlace, estado, fechas, carpeta, módulos y lecciones; el cuerpo es la descripción. Una lección puede apuntar a una nota por su ID.
+
+### Attachment
+
+UUID, dueño (nota o curso), nombre original, ruta relativa, tipo, tamaño y texto extraído cuando el formato lo permite.
+
+### Link
+
+Nota de origen y título de destino normalizado. Se deriva del contenido y puede apuntar a una nota que todavía no existe.
+
+### Tag
+
+`note_tags.inline` distingue las etiquetas escritas en el texto de las agregadas desde el panel.
+
+### Búsqueda y mapa
+
+`notes_fts` y `attachments_fts` son índices FTS5 mantenidos con triggers. `graph_positions` guarda dónde quedó cada nodo del mapa.
 
 ## Índices y restricciones
 
@@ -31,4 +47,7 @@ Papelera es una eliminación lógica con movimiento físico. La eliminación def
 
 ## Migraciones
 
-`001_initial.sql` es idempotente y registra versión 1 en `schema_migrations`. Las futuras migraciones serán archivos nuevos; una migración publicada no debe editarse en sitio.
+- `001_initial.sql`: notas, carpetas, etiquetas y ajustes.
+- `002_knowledge.sql`: enlaces, etiquetas en el texto, adjuntos y búsqueda FTS5.
+
+Cada una se registra en `schema_migrations`. Las futuras serán archivos nuevos; una migración publicada no debe editarse.

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 type ModalProps = {
@@ -6,33 +6,37 @@ type ModalProps = {
   children: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
+  wide?: boolean;
 };
 
-export function Modal({ title, children, onClose, footer }: ModalProps) {
+/** `<dialog>` nativo: atrapa el foco, bloquea el fondo y se cierra con Escape. */
+export function Modal({ title, children, onClose, footer, wide }: ModalProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+    const dialog = ref.current;
+    if (!dialog || dialog.open) return;
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+    // showModal() enfoca el botón de cerrar; aquí se empieza por el primer campo.
+    dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+  }, []);
 
   return (
-    <div
-      className="modal-backdrop"
-      role="presentation"
+    <dialog
+      ref={ref}
+      className={`modal-card ${wide ? "wide" : ""}`}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
-      <section
-        className="modal-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-title"
-      >
-        <header className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 id="modal-title" className="text-lg font-semibold text-ink">
-            {title}
-          </h2>
+      <div className="modal-body">
+        <header className="modal-header">
+          <h2 id={titleId}>{title}</h2>
           <button
             className="icon-button"
             type="button"
@@ -42,13 +46,9 @@ export function Modal({ title, children, onClose, footer }: ModalProps) {
             <X size={19} />
           </button>
         </header>
-        <div className="px-5 py-5">{children}</div>
-        {footer && (
-          <footer className="flex justify-end gap-3 border-t border-line px-5 py-4">
-            {footer}
-          </footer>
-        )}
-      </section>
-    </div>
+        <div className="modal-content">{children}</div>
+        {footer && <footer className="modal-footer">{footer}</footer>}
+      </div>
+    </dialog>
   );
 }

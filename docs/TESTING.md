@@ -1,44 +1,46 @@
 # Pruebas y verificación
 
-Fecha de la última ejecución: 23 de julio de 2026, Windows 10.0.19045 x64.
+Última ejecución: 25 de diciembre de 2026, Windows 10.0.19045 x64, versión 2.0.0.
 
-| Comando / comprobación                  | Resultado real | Observaciones                                                                |
-| --------------------------------------- | -------------- | ---------------------------------------------------------------------------- |
-| `pnpm typecheck`                        | Aprobado       | TypeScript 6 estricto, sin errores.                                          |
-| `pnpm lint`                             | Aprobado       | ESLint, 0 advertencias permitidas.                                           |
-| `pnpm test:run`                         | Aprobado       | 3 archivos, 5 pruebas; incluye debounce con cambios rápidos.                 |
-| `pnpm build`                            | Aprobado       | Vite produjo `dist`; editor separado en carga diferida.                      |
-| `pnpm peers check`                      | Aprobado       | Sin conflictos tras fijar TypeScript compatible.                             |
-| Revisión visual escritorio              | Aprobado       | Composición, bienvenida, navegación y paleta ámbar.                          |
-| Revisión visual 390×844                 | Aprobado       | Cabecera, lista, FAB, barra inferior y safe areas.                           |
-| Consola del navegador                   | Aprobado       | Sin errores ni advertencias.                                                 |
-| `pnpm tauri info`                       | Aprobado       | Rust 1.97.1, Cargo 1.97.1, WebView2, MSVC 14.44 y Windows SDK 10.0.26100.    |
-| `cargo fmt --check`                     | Aprobado       | Código Rust formateado.                                                      |
-| `cargo clippy … -D warnings`            | Aprobado       | Todos los targets y features sin advertencias.                               |
-| `cargo test`                            | Aprobado       | 4 pruebas: migración, slug, front matter y rollback atómico.                 |
-| `pnpm tauri dev`                        | Aprobado       | La ventana nativa inició correctamente.                                      |
-| Crear y guardar desde la ventana nativa | Aprobado       | “Prueba escritorio” quedó en Markdown y actualizó `diamnote.db`.             |
-| Relanzar `target/release/diamnote.exe`  | Aprobado       | El proceso de producción inició correctamente usando los recursos incluidos. |
-| `pnpm tauri build`                      | Aprobado       | Generó ejecutable, MSI y NSIS para Windows x64.                              |
+## Verificaciones automáticas
 
-## Cobertura actual
+| Comando                                    | Resultado                                     |
+| ------------------------------------------ | --------------------------------------------- |
+| `pnpm typecheck`                           | Aprobado                                      |
+| `pnpm lint`                                | Aprobado, sin advertencias                    |
+| `pnpm test:run`                            | Aprobado: 61 pruebas en 10 archivos           |
+| `pnpm build`                               | Aprobado (se ejecuta dentro de `tauri build`) |
+| `pnpm format:check`                        | Aprobado                                      |
+| `cargo fmt --check`                        | Aprobado                                      |
+| `cargo clippy --all-targets … -D warnings` | Aprobado                                      |
+| `cargo test`                               | Aprobado: 49 pruebas                          |
+| `pnpm tauri build`                         | Aprobado: generó el MSI y el NSIS             |
 
-- Validación de nombres/rutas desde la capa de aplicación.
-- Sanitización de script y enlaces peligrosos en Markdown.
-- Tests Rust escritos para migración repetible, slug seguro, conservación de campos desconocidos y rollback atómico.
+## Probado en la aplicación nativa
 
-## Pruebas adicionales recomendadas
+Con datos de demostración en una carpeta aparte, moviendo el mouse y el teclado de la ventana real:
 
-- Automatización de integración: crear/actualizar/reiniciar y comparar Markdown/SQLite sin intervención manual.
-- Carrera de guardados y conflicto `expectedUpdatedAt`.
-- Movimiento/renombrado de árboles profundos y rechazo de ciclos.
-- Fallos simulados entre reemplazo de archivo y commit SQLite.
-- Papelera/restauración/eliminación con archivos ausentes.
-- 1.000 y 10.000 notas, archivos grandes y búsqueda.
-- Compilación y prueba manual real en Android.
+- Abrir una nota no la modifica; crear, guardar, favoritos, etiquetas y nota de hoy.
+- Cerrar la ventana guarda lo último que se escribió.
+- Carpetas: crear, renombrar, eliminar, filtrar, y mover o arrastrar notas.
+- Papelera: enviar, restaurar y vaciar.
+- Enlaces, cursos, plantillas, menú `/`, modo dividido y búsqueda con `Ctrl+K`.
+- Archivos: subir y eliminar.
+- Copia de seguridad y restauración; sincronizar un `.md` editado fuera.
+- Importar una carpeta de Obsidian con el selector de Windows.
+- Tema oscuro y ventanas medianas y angostas.
+- Mi cerebro en 3D y plano: elegir, abrir, buscar, filtrar, acercar, arrastrar, cambiar de forma varias veces y pasar al mapa simple si falla el 3D.
+- Mi cerebro con 600 notas ficticias.
+- Abrir con la 2.0.0 una copia de una bóveda creada con la 1.2.0: conserva todas las notas y no cambia sus archivos.
 
-## Plataformas
+## Probado solo en parte
 
-- **Windows:** frontend y aplicación nativa compilados y ejecutados; MSI y NSIS generados.
-- **Android:** arquitectura Tauri compatible; no inicializado, compilado, ejecutado ni probado.
-- **Linux/macOS/iOS:** preparados a nivel de tecnologías; no verificados.
+- **IA:** clave incorrecta, clave aceptada, respuesta con citas, detener y guardar como nota se probaron contra un servidor local que imita la API. **Nunca se ha usado una clave real ni se ha recibido una respuesta de Claude.**
+- **Instaladores:** se generaron y el ejecutable compilado se abrió y se usó. **No se instalaron** en este equipo ni en uno limpio. No están firmados.
+
+## Sin probar
+
+- Ejecutar el instalador nuevo sobre la versión 1.2.0 instalada.
+- Miles de notas, archivos cercanos a 100 MB y equipos con gráficos lentos.
+- Lectores de pantalla.
+- Windows 11, Android, macOS y Linux.

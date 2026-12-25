@@ -83,37 +83,68 @@ pub fn folder_directory_name(name: &str, id: &str) -> String {
     format!("{}--{short_id}", slugify(name, "carpeta"))
 }
 
-pub fn markdown_document(
-    existing: Option<&str>,
-    id: &str,
-    title: &str,
-    created_at: &str,
-    updated_at: &str,
-    content: &str,
-) -> Result<String, AppError> {
-    let mut metadata = existing.and_then(parse_front_matter).unwrap_or_default();
-    metadata.insert(Value::String("id".into()), Value::String(id.into()));
-    metadata.insert(Value::String("title".into()), Value::String(title.into()));
-    metadata.insert(
-        Value::String("createdAt".into()),
-        Value::String(created_at.into()),
-    );
-    metadata.insert(
-        Value::String("updatedAt".into()),
-        Value::String(updated_at.into()),
-    );
-    metadata
-        .entry(Value::String("tags".into()))
-        .or_insert_with(|| Value::Sequence(Vec::new()));
-
-    let yaml = serde_yaml::to_string(&metadata).map_err(|_| AppError::WriteFailed)?;
-    Ok(format!("---\n{}---\n\n{}", yaml, content))
+pub struct NoteDocument<'a> {
+    pub id: &'a str,
+    pub title: &'a str,
+    pub created_at: &'a str,
+    pub updated_at: &'a str,
+    pub is_favorite: bool,
+    pub tags: &'a [String],
+    pub content: &'a str,
 }
 
-fn parse_front_matter(document: &str) -> Option<Mapping> {
-    let content = document.strip_prefix("---\n")?;
-    let end = content.find("\n---\n")?;
-    serde_yaml::from_str::<Mapping>(&content[..end]).ok()
+/// Escribe el archivo de una nota conservando los campos que Diamnote no conoce.
+pub fn markdown_document(
+    existing: Option<&str>,
+    note: &NoteDocument<'_>,
+) -> Result<String, AppError> {
+    let mut metadata = existing
+        .map(|document| parse_document(document).0)
+        .unwrap_or_default();
+    let mut set = |key: &str, value: Value| {
+        metadata.insert(Value::String(key.into()), value);
+    };
+    set("id", Value::String(note.id.into()));
+    set("title", Value::String(note.title.into()));
+    set("createdAt", Value::String(note.created_at.into()));
+    set("updatedAt", Value::String(note.updated_at.into()));
+    set(
+        "tags",
+        Value::Sequence(note.tags.iter().cloned().map(Value::String).collect()),
+    );
+    if note.is_favorite {
+        set("favorite", Value::Bool(true));
+    } else {
+        metadata.remove("favorite");
+    }
+
+    let yaml = serde_yaml::to_string(&metadata).map_err(|_| AppError::WriteFailed)?;
+    Ok(format!("---\n{}---\n\n{}", yaml, note.content))
+}
+
+/// Separa el front matter del cuerpo. Acepta archivos con BOM o saltos de Windows.
+pub fn parse_document(document: &str) -> (Mapping, String) {
+    let text = document
+        .strip_prefix('\u{feff}')
+        .unwrap_or(document)
+        .replace("\r\n", "\n");
+    let Some(rest) = text.strip_prefix("---\n") else {
+        return (Mapping::new(), text);
+    };
+    let (yaml, body) = if let Some(end) = rest.find("\n---\n") {
+        (&rest[..end], &rest[end + 5..])
+    } else if let Some(yaml) = rest.strip_suffix("\n---") {
+        (yaml, "")
+    } else {
+        return (Mapping::new(), text);
+    };
+    match serde_yaml::from_str::<Mapping>(yaml) {
+        Ok(metadata) => {
+            let body = body.strip_prefix('\n').unwrap_or(body).to_owned();
+            (metadata, body)
+        }
+        Err(_) => (Mapping::new(), text),
+    }
 }
 
 pub fn read_optional(path: &Path) -> Option<String> {
@@ -121,6 +152,13 @@ pub fn read_optional(path: &Path) -> Option<String> {
 }
 
 pub fn replace_atomically(path: &Path, content: &str) -> Result<AtomicReplacement, AppError> {
+    replace_bytes_atomically(path, content.as_bytes())
+}
+
+pub fn replace_bytes_atomically(
+    path: &Path,
+    content: &[u8],
+) -> Result<AtomicReplacement, AppError> {
     let parent = path.parent().ok_or(AppError::InvalidPath)?;
     fs::create_dir_all(parent).map_err(|_| AppError::WriteFailed)?;
     let temporary = parent.join(format!(".{}.tmp", Uuid::new_v4()));
@@ -129,7 +167,7 @@ pub fn replace_atomically(path: &Path, content: &str) -> Result<AtomicReplacemen
         .then(|| parent.join(format!(".{}.bak", Uuid::new_v4())));
 
     let mut file = File::create(&temporary).map_err(|_| AppError::WriteFailed)?;
-    file.write_all(content.as_bytes())
+    file.write_all(content)
         .and_then(|_| file.sync_all())
         .map_err(|_| AppError::WriteFailed)?;
 
@@ -160,21 +198,42 @@ mod tests {
         assert_eq!(slugify("   ", "nota"), "nota");
     }
 
+    fn note<'a>(tags: &'a [String], content: &'a str) -> NoteDocument<'a> {
+        NoteDocument {
+            id: "new-id",
+            title: "Title",
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-02T00:00:00Z",
+            is_favorite: true,
+            tags,
+            content,
+        }
+    }
+
     #[test]
-    fn front_matter_keeps_unknown_fields() {
-        let previous = "---\ncustom: value\nid: old\n---\n\nText";
-        let document = markdown_document(
-            Some(previous),
-            "new-id",
-            "Title",
-            "2026-01-01T00:00:00Z",
-            "2026-01-02T00:00:00Z",
-            "Body",
-        )
-        .expect("document");
+    fn front_matter_keeps_unknown_fields_even_with_windows_line_endings() {
+        let previous = "---\r\ncustom: value\r\nid: old\r\n---\r\n\r\nText";
+        let tags = ["redes".to_owned()];
+        let document = markdown_document(Some(previous), &note(&tags, "Body")).expect("document");
         assert!(document.contains("custom: value"));
         assert!(document.contains("new-id"));
+        assert!(document.contains("favorite: true"));
+        assert!(document.contains("- redes"));
         assert!(document.ends_with("Body"));
+    }
+
+    #[test]
+    fn documents_survive_a_round_trip() {
+        for content in [
+            "",
+            "Hola\n\n---\n\nfin",
+            "\n\nempieza con espacios",
+            "---\nraro",
+        ] {
+            let document = markdown_document(None, &note(&[], content)).expect("document");
+            assert_eq!(parse_document(&document).1, content);
+        }
+        assert_eq!(parse_document("sin metadatos").1, "sin metadatos");
     }
 
     #[test]
