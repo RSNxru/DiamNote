@@ -35,7 +35,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       const settings = {
         ...defaultSettings,
         ...saved,
-        initialView: "notes" as const,
       };
       applyVisualSettings(settings);
       set({ settings, loaded: true, error: null });

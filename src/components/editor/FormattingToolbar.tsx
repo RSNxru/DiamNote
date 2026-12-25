@@ -12,7 +12,7 @@ import {
   Code2,
   FileWarning,
   Highlighter,
-  ImagePlus,
+  Paperclip,
   Italic,
   Lightbulb,
   Link2,
@@ -43,8 +43,8 @@ import {
 type FormattingToolbarProps = {
   editor: Editor;
   disabled: boolean;
-  isAddingImage: boolean;
-  onAddImage: () => void;
+  isAddingFiles: boolean;
+  onAddFiles: () => void;
   outlineOpen: boolean;
   onToggleOutline: () => void;
 };
@@ -125,8 +125,8 @@ const setCallout = (editor: Editor, kind: CalloutKind) => {
 export function FormattingToolbar({
   editor,
   disabled,
-  isAddingImage,
-  onAddImage,
+  isAddingFiles,
+  onAddFiles,
   outlineOpen,
   onToggleOutline,
 }: FormattingToolbarProps) {
@@ -474,12 +474,12 @@ export function FormattingToolbar({
           <div className="ribbon-controls image-controls">
             <ToolbarButton
               className="labeled primary-tool"
-              label="Insertar imagen"
-              disabled={disabled || isAddingImage}
-              onClick={onAddImage}
+              label="Insertar imagen o archivo"
+              disabled={disabled || isAddingFiles}
+              onClick={onAddFiles}
             >
-              <ImagePlus size={16} />
-              {isAddingImage ? "Agregando…" : "Imagen"}
+              <Paperclip size={16} />
+              {isAddingFiles ? "Agregando…" : "Archivo"}
             </ToolbarButton>
             <ToolbarButton
               className="labeled"

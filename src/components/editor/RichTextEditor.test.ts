@@ -1,6 +1,9 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { visualEditorExtensions } from "@/components/editor/editor-extensions";
+import {
+  editorMarkdown,
+  visualEditorExtensions,
+} from "@/components/editor/editor-extensions";
 
 const activeEditors: Editor[] = [];
 
@@ -221,5 +224,27 @@ describe("visual Markdown editor", () => {
 
     expect(editor.getMarkdown()).toBe(before);
     expect(editor.getHTML()).toContain("Contenido");
+  });
+
+  it("round-trips note links and inline tags without escaping them", () => {
+    const markdown =
+      "Ver [[Docker]] y [[Redes_TCP|las redes]] con #base_de_datos y #dev/ops";
+    const editor = createEditor(markdown);
+    expect(editor.getHTML()).toContain('data-wiki-target="Docker"');
+    expect(editor.getText()).toContain("las redes");
+    expect(editorMarkdown(editor).trim()).toBe(markdown);
+  });
+
+  it("does not turn code into note links", () => {
+    const markdown = "Escribe `[[Nota]]` para enlazar";
+    const editor = createEditor(markdown);
+    expect(editor.getHTML()).not.toContain("data-wiki-target");
+    expect(editorMarkdown(editor).trim()).toBe(markdown);
+  });
+
+  it("round-trips links to attached files", () => {
+    const markdown =
+      "[Guía 1.pdf](/assets/c570f0e9-b4e4-4e0f-bb2f-1f4b056c65c7/guia.pdf)";
+    expect(editorMarkdown(createEditor(markdown)).trim()).toBe(markdown);
   });
 });

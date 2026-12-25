@@ -98,6 +98,7 @@ export const parseEnhancedMarkdown = (content: string): MarkdownSegment[] => {
 type MarkdownNode = {
   type: string;
   value?: string;
+  url?: string;
   data?: {
     hName?: string;
     hProperties?: { style?: string };
@@ -167,4 +168,40 @@ const transformHighlights = (node: MarkdownNode) => {
 
 export const remarkHighlight = () => (tree: MarkdownNode) => {
   transformHighlights(tree);
+};
+
+/** Prefijo interno con el que la vista previa reconoce un enlace a otra nota. */
+export const wikiHref = "#nota/";
+
+const wikiPattern = /\[\[((?:[^[\]|\n]|\[[^[\]\n]*\])+)(?:\|([^[\]\n]+))?\]\]/g;
+
+const transformWikiLinks = (node: MarkdownNode) => {
+  if (!node.children) return;
+  node.children = node.children.flatMap((child) => {
+    if (child.type !== "text" || !child.value?.includes("[[")) {
+      transformWikiLinks(child);
+      return child;
+    }
+    const value = child.value;
+    const result: MarkdownNode[] = [];
+    let cursor = 0;
+    for (const match of value.matchAll(wikiPattern)) {
+      if (match.index > cursor)
+        result.push({ type: "text", value: value.slice(cursor, match.index) });
+      const target = match[1]?.trim() ?? "";
+      result.push({
+        type: "link",
+        url: `${wikiHref}${encodeURIComponent(target)}`,
+        children: [{ type: "text", value: match[2]?.trim() || target }],
+      });
+      cursor = match.index + match[0].length;
+    }
+    if (cursor < value.length)
+      result.push({ type: "text", value: value.slice(cursor) });
+    return result;
+  });
+};
+
+export const remarkWikiLinks = () => (tree: MarkdownNode) => {
+  transformWikiLinks(tree);
 };

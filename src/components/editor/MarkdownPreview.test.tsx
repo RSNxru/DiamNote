@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MarkdownPreview } from "@/components/editor/MarkdownPreview";
 import { attachmentRepository } from "@/lib/repositories";
+import { useUiStore } from "@/stores/ui-store";
 
 describe("MarkdownPreview", () => {
   it("renders GitHub-style task lists and strips dangerous HTML", () => {
@@ -21,32 +22,48 @@ describe("MarkdownPreview", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("does not reuse a local image while a different path is loading", async () => {
-    const readImage = vi
-      .spyOn(attachmentRepository, "readImage")
-      .mockResolvedValueOnce("data:image/png;base64,first")
-      .mockReturnValueOnce(new Promise(() => undefined));
-    const firstPath = "/assets/c570f0e9-b4e4-4e0f-bb2f-1f4b056c65c7/first.png";
-    const secondPath =
-      "/assets/c570f0e9-b4e4-4e0f-bb2f-1f4b056c65c7/second.png";
+  it("replaces a local image instead of keeping the previous one", () => {
+    const owner = "/assets/c570f0e9-b4e4-4e0f-bb2f-1f4b056c65c7";
     const view = render(
-      <MarkdownPreview content={`![Primera](${firstPath})`} />,
+      <MarkdownPreview content={`![Primera](${owner}/first.png)`} />,
+    );
+    const first = screen.getByRole("img", { name: "Primera" });
+    expect(first).toHaveAttribute(
+      "src",
+      attachmentRepository.url(`${owner}/first.png`),
     );
 
-    await waitFor(() =>
-      expect(screen.getByRole("img", { name: "Primera" })).toHaveAttribute(
-        "src",
-        "data:image/png;base64,first",
-      ),
+    view.rerender(
+      <MarkdownPreview content={`![Segunda](${owner}/second.png)`} />,
     );
+    expect(screen.getByRole("img", { name: "Segunda" })).not.toBe(first);
+  });
 
-    view.rerender(<MarkdownPreview content={`![Segunda](${secondPath})`} />);
+  it("opens linked notes and attachments inside Diamnote", () => {
+    const openTarget = vi.fn();
+    const openAttachment = vi.fn();
+    useUiStore.setState({ openTarget, openAttachment });
+    render(
+      <MarkdownPreview
+        content={
+          "Ver [[Redes (TCP/IP)|redes]] y [guía](/assets/a/guia.pdf). `[[no]]`"
+        }
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "redes" }));
+    expect(openTarget).toHaveBeenCalledWith("Redes (TCP/IP)");
+    fireEvent.click(screen.getByRole("button", { name: "guía" }));
+    expect(openAttachment).toHaveBeenCalledWith("/assets/a/guia.pdf");
+    expect(screen.getByText("[[no]]").tagName).toBe("CODE");
+  });
 
-    expect(
-      screen.queryByRole("img", { name: "Segunda" }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText("Cargando imagen…")).toBeInTheDocument();
-    readImage.mockRestore();
+  it("links AI citations to their source", () => {
+    const onSource = vi.fn();
+    render(
+      <MarkdownPreview content="Una idea [2](#fuente/1)" onSource={onSource} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ver fuente 2" }));
+    expect(onSource).toHaveBeenCalledWith(1);
   });
 
   it("renders highlights, underlines, alignment and visual callouts", () => {

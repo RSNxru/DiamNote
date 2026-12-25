@@ -2,6 +2,7 @@ import {
   mergeAttributes,
   Node,
   ResizableNodeView,
+  type Editor,
   type MarkdownToken,
 } from "@tiptap/core";
 import Heading from "@tiptap/extension-heading";
@@ -21,6 +22,9 @@ import {
 } from "@/application/image-metadata";
 import { attachmentRepository } from "@/lib/repositories";
 import { CollapsibleHeadings } from "@/components/editor/collapsible-headings";
+import { EditorSuggestions } from "@/components/editor/editor-suggestions";
+import { KnowledgeDecorations } from "@/components/editor/knowledge-decorations";
+import { WikiLink } from "@/components/editor/wiki-link";
 import {
   ColoredHighlight,
   ColoredHorizontalRule,
@@ -285,26 +289,17 @@ const DiamnoteImage = Image.extend({
         }
       });
 
-      let sourceRevision = 0;
       let currentSource = "";
-      const loadSource = async (source: string) => {
-        const revision = ++sourceRevision;
+      const loadSource = (source: string) => {
         currentSource = source;
-        container.dataset.loadState = "loading";
-        try {
-          const resolved = source.startsWith("/assets/")
-            ? await attachmentRepository.readImage(source)
-            : isRemoteImage(source)
-              ? source
-              : "";
-          if (revision !== sourceRevision) return;
-          if (!resolved) throw new Error("unsupported image source");
-          image.src = resolved;
-        } catch {
-          if (revision !== sourceRevision) return;
-          image.removeAttribute("src");
-          container.dataset.loadState = "error";
-        }
+        const resolved = source.startsWith("/assets/")
+          ? attachmentRepository.url(source)
+          : isRemoteImage(source)
+            ? source
+            : "";
+        container.dataset.loadState = resolved ? "loading" : "error";
+        if (resolved) image.src = resolved;
+        else image.removeAttribute("src");
       };
 
       const nodeView = new ResizableNodeView({
@@ -338,7 +333,7 @@ const DiamnoteImage = Image.extend({
             ? `${updatedNode.attrs.height}px`
             : "auto";
           if (updatedNode.attrs.src !== currentSource) {
-            void loadSource(updatedNode.attrs.src ?? "");
+            loadSource(updatedNode.attrs.src ?? "");
           }
           return true;
         },
@@ -369,7 +364,7 @@ const DiamnoteImage = Image.extend({
         const position = getPos();
         if (position !== undefined) editor.commands.setNodeSelection(position);
       });
-      void loadSource(node.attrs.src ?? "");
+      loadSource(node.attrs.src ?? "");
       return nodeView;
     };
   },
@@ -417,11 +412,22 @@ export const visualEditorExtensions = [
     placeholder: ({ node }) =>
       node.type.name === "heading"
         ? "Escribe un título…"
-        : "Empieza a escribir tu nota…",
+        : "Escribe aquí. Usa / para insertar y [[ para enlazar notas…",
   }),
   Callout,
   LegacyAlignmentBlock,
   CollapsibleHeadings,
   DiamnoteImage,
+  WikiLink,
+  KnowledgeDecorations,
+  EditorSuggestions,
   Markdown,
 ];
+
+/** Markdown de la nota; las etiquetas conservan su guion bajo sin escapar. */
+export const editorMarkdown = (editor: Editor): string =>
+  editor
+    .getMarkdown()
+    .replace(/(?<=^|[\s(])#(?:[\p{L}\p{N}/_-]|\\_)+/gu, (tag) =>
+      tag.replaceAll("\\_", "_"),
+    );

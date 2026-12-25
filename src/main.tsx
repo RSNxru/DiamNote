@@ -1,8 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { HashRouter } from "react-router-dom";
 import { App } from "@/app/App";
+import { ErrorScreen } from "@/components/common/ErrorScreen";
 import "@/styles/app.css";
+import "@/styles/knowledge.css";
 
 const root = document.getElementById("root");
 if (!root)
@@ -26,9 +27,9 @@ const renderApplication = async () => {
 
   reactRoot.render(
     <StrictMode>
-      <HashRouter>
+      <ErrorScreen>
         <App />
-      </HashRouter>
+      </ErrorScreen>
     </StrictMode>,
   );
 };

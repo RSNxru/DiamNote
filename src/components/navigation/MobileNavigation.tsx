@@ -1,45 +1,35 @@
-import { Clock3, FolderTree, List, Settings, Star, Trash2 } from "lucide-react";
-import type { NoteListFilter } from "@/domain/entities/note";
+import { Brain, FolderTree, GraduationCap, List, Settings } from "lucide-react";
+import { useUiStore } from "@/stores/ui-store";
 
-type MobileNavigationProps = {
-  filter: NoteListFilter;
-  onFilter: (filter: NoteListFilter) => void;
-  onFolders: () => void;
-  onSettings: () => void;
-};
+type MobileNavigationProps = { onFolders: () => void; onSettings: () => void };
 
 export function MobileNavigation({
-  filter,
-  onFilter,
   onFolders,
   onSettings,
 }: MobileNavigationProps) {
+  const view = useUiStore((state) => state.view);
+  const { setFilter, setView } = useUiStore.getState();
   const items = [
     {
       label: "Notas",
       icon: List,
-      action: () => onFilter("all"),
-      active: filter === "all",
+      action: () => void setFilter({ kind: "all" }),
+      active: view === "notes",
     },
     {
-      label: "Recientes",
-      icon: Clock3,
-      action: () => onFilter("recent"),
-      active: filter === "recent",
+      label: "Cursos",
+      icon: GraduationCap,
+      action: () => void setView("courses"),
+      active: view === "courses",
     },
     {
-      label: "Favoritos",
-      icon: Star,
-      action: () => onFilter("favorites"),
-      active: filter === "favorites",
+      label: "Cerebro",
+      icon: Brain,
+      action: () => void setView("brain"),
+      active: view === "brain",
     },
     { label: "Carpetas", icon: FolderTree, action: onFolders, active: false },
-    {
-      label: filter === "trash" ? "Papelera" : "Ajustes",
-      icon: filter === "trash" ? Trash2 : Settings,
-      action: filter === "trash" ? () => onFilter("trash") : onSettings,
-      active: filter === "trash",
-    },
+    { label: "Ajustes", icon: Settings, action: onSettings, active: false },
   ];
   return (
     <nav className="mobile-nav" aria-label="Navegación principal">

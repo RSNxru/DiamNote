@@ -67,9 +67,8 @@ export function EditorDemo() {
       <RichTextEditor
         content={content}
         disabled={false}
-        isAddingImage={false}
         onChange={setContent}
-        onAddImage={() => undefined}
+        onFiles={() => Promise.resolve([])}
       />
     </main>
   );

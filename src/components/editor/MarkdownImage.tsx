@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { parseImageMetadata } from "@/application/image-metadata";
 import { attachmentRepository } from "@/lib/repositories";
 
@@ -10,36 +10,10 @@ type MarkdownImageProps = {
 
 const remoteImagePattern = /^https?:\/\//i;
 
-type LocalImageState = {
-  src: string;
-  dataUrl: string | null;
-  failed: boolean;
-};
-
 export function MarkdownImage({ src, alt = "", title }: MarkdownImageProps) {
-  const [localImage, setLocalImage] = useState<LocalImageState | null>(null);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
   const isLocal = src?.startsWith("/assets/") ?? false;
   const metadata = parseImageMetadata(title);
-
-  useEffect(() => {
-    if (!src || !isLocal) return;
-    let active = true;
-    void attachmentRepository
-      .readImage(src)
-      .then((dataUrl) => {
-        if (active) setLocalImage({ src, dataUrl, failed: false });
-      })
-      .catch(() => {
-        if (active) setLocalImage({ src, dataUrl: null, failed: true });
-      });
-    return () => {
-      active = false;
-    };
-  }, [isLocal, src]);
-
-  const currentLocalImage = localImage?.src === src ? localImage : null;
-  const localSource = currentLocalImage?.dataUrl ?? null;
-  const loadFailed = currentLocalImage?.failed ?? false;
 
   if (!src || (!isLocal && !remoteImagePattern.test(src))) {
     return (
@@ -48,26 +22,26 @@ export function MarkdownImage({ src, alt = "", title }: MarkdownImageProps) {
       </span>
     );
   }
-  if (isLocal && loadFailed) {
+  if (failedSource === src) {
     return (
       <span className="image-fallback">
-        No se pudo cargar: {alt || "imagen local"}
+        No se pudo cargar: {alt || "imagen"}
       </span>
     );
-  }
-  if (isLocal && !localSource) {
-    return <span className="image-placeholder">Cargando imagen…</span>;
   }
   return (
     <span className={`note-image-frame align-${metadata.align}`}>
       <img
+        // Una imagen distinta empieza de cero: no muestra la anterior mientras carga.
+        key={src}
         className="note-image"
-        src={isLocal ? (localSource ?? undefined) : src}
+        src={isLocal ? attachmentRepository.url(src) : src}
         alt={alt}
         title={metadata.originalTitle ?? undefined}
         width={metadata.width ?? undefined}
         height={metadata.height ?? undefined}
         loading="lazy"
+        onError={() => setFailedSource(src)}
       />
     </span>
   );

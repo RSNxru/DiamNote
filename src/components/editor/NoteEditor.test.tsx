@@ -3,11 +3,14 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Note } from "@/domain/entities/note";
 import { NoteEditor } from "@/components/editor/NoteEditor";
+import { DomainError } from "@/domain/errors/domain-error";
+import { savePending } from "@/stores/ui-store";
 
 const mocks = vi.hoisted(() => ({
   updateNote: vi.fn(),
   toggleFavorite: vi.fn(),
   trashNote: vi.fn(),
+  addAttachments: vi.fn(),
 }));
 
 vi.mock("@/components/editor/RichTextEditor", () => ({
@@ -43,7 +46,21 @@ const note: Note = {
   updatedAt: "2026-07-23T20:00:00.000Z",
   deletedAt: null,
   contentHash: "hash",
+  tags: [],
 };
+
+const editor = (current: Note = note) => (
+  <NoteEditor
+    note={current}
+    mode="edit"
+    infoOpen={false}
+    onModeChange={vi.fn()}
+    onToggleInfo={vi.fn()}
+    onBack={vi.fn()}
+  />
+);
+const title = () => screen.getByLabelText("Título de la nota");
+const body = () => screen.getByLabelText("Contenido visual simulado");
 
 describe("NoteEditor autosave", () => {
   beforeEach(() => {
@@ -62,35 +79,74 @@ describe("NoteEditor autosave", () => {
     vi.useRealTimers();
   });
 
-  it("debounces rapid title and content changes into the latest version", async () => {
-    render(
-      <NoteEditor
-        note={note}
-        mode="edit"
-        onModeChange={vi.fn()}
-        onBack={vi.fn()}
-      />,
-    );
-
-    fireEvent.change(screen.getByLabelText("Título de la nota"), {
-      target: { value: "Título nuevo" },
-    });
-    fireEvent.change(screen.getByLabelText("Contenido visual simulado"), {
-      target: { value: "Versión intermedia" },
-    });
-    fireEvent.change(screen.getByLabelText("Contenido visual simulado"), {
-      target: { value: "Versión más reciente" },
-    });
+  it("debounces rapid content changes into the latest version", async () => {
+    render(editor());
+    fireEvent.change(body(), { target: { value: "Versión intermedia" } });
+    fireEvent.change(body(), { target: { value: "Versión más reciente" } });
 
     expect(mocks.updateNote).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(700));
 
     expect(mocks.updateNote).toHaveBeenCalledTimes(1);
     expect(mocks.updateNote).toHaveBeenCalledWith(note.id, {
-      title: "Título nuevo",
+      title: "Original",
       content: "Versión más reciente",
       expectedUpdatedAt: note.updatedAt,
     });
     expect(screen.getByText("Guardado")).toBeInTheDocument();
+  });
+
+  it("renames only when the title field is left, not on every key", async () => {
+    render(editor());
+    fireEvent.change(title(), { target: { value: "Títu" } });
+    fireEvent.change(body(), { target: { value: "Otro contenido" } });
+    await act(() => vi.advanceTimersByTimeAsync(700));
+    expect(mocks.updateNote).toHaveBeenLastCalledWith(
+      note.id,
+      expect.objectContaining({ title: "Original" }),
+    );
+
+    fireEvent.change(title(), { target: { value: "Título nuevo" } });
+    fireEvent.blur(title());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(mocks.updateNote).toHaveBeenLastCalledWith(
+      note.id,
+      expect.objectContaining({ title: "Título nuevo" }),
+    );
+    expect(mocks.updateNote).toHaveBeenCalledTimes(2);
+  });
+
+  it("saves pending work, title included, before leaving the note", async () => {
+    render(editor());
+    fireEvent.change(title(), { target: { value: "Antes de salir" } });
+    let saved = false;
+    await act(async () => {
+      saved = await savePending();
+    });
+    expect(saved).toBe(true);
+    expect(mocks.updateNote).toHaveBeenCalledWith(
+      note.id,
+      expect.objectContaining({ title: "Antes de salir" }),
+    );
+  });
+
+  it("shows a change made elsewhere when nothing is pending", () => {
+    const view = render(editor());
+    view.rerender(
+      editor({ ...note, content: "Desde fuera", contentHash: "otro" }),
+    );
+    expect(body()).toHaveValue("Desde fuera");
+  });
+
+  it("keeps the text on screen when saving fails", async () => {
+    mocks.updateNote.mockRejectedValue(
+      new DomainError("CONFLICT", "La nota cambió fuera de Diamnote."),
+    );
+    render(editor());
+    fireEvent.change(body(), { target: { value: "Mi texto" } });
+    await act(() => vi.advanceTimersByTimeAsync(700));
+    expect(screen.getByRole("alert")).toHaveTextContent("La nota cambió");
+    expect(body()).toHaveValue("Mi texto");
+    await expect(savePending()).resolves.toBe(false);
   });
 });

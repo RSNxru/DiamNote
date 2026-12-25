@@ -10,9 +10,8 @@ describe("FormattingToolbar lifecycle", () => {
         <RichTextEditor
           content=""
           disabled={false}
-          isAddingImage={false}
           onChange={vi.fn()}
-          onAddImage={vi.fn()}
+          onFiles={vi.fn()}
         />
       </StrictMode>,
     );
@@ -29,14 +28,27 @@ describe("FormattingToolbar lifecycle", () => {
     expect(() => view.unmount()).not.toThrow();
   });
 
+  it("does not report a change just for opening a note", async () => {
+    const onChange = vi.fn();
+    render(
+      <RichTextEditor
+        content={"## Título\n\n- uno\n- dos\n\n```\ncódigo\n```"}
+        disabled={false}
+        onChange={onChange}
+        onFiles={vi.fn()}
+      />,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("exposes working insertion and link controls", () => {
     render(
       <RichTextEditor
         content="Texto enlazable"
         disabled={false}
-        isAddingImage={false}
         onChange={vi.fn()}
-        onAddImage={vi.fn()}
+        onFiles={vi.fn()}
       />,
     );
 

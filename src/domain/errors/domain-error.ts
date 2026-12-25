@@ -1,18 +1,11 @@
 export type DomainErrorCode =
-  | "NOTE_NOT_FOUND"
-  | "FOLDER_NOT_FOUND"
-  | "INVALID_PATH"
-  | "WRITE_FAILED"
-  | "DATABASE_FAILED"
-  | "DUPLICATE_FOLDER"
-  | "FOLDER_CYCLE"
-  | "DELETE_FAILED"
-  | "INVALID_IMAGE"
-  | "IMAGE_TOO_LARGE"
-  | "IMAGE_NOT_FOUND"
   | "CONFLICT"
+  | "INVALID_PATH"
+  | "AI_KEY_MISSING"
   | "NATIVE_UNAVAILABLE"
-  | "UNKNOWN";
+  | "UNKNOWN"
+  // Los demás códigos llegan del motor nativo con su mensaje ya redactado.
+  | (string & {});
 
 export class DomainError extends Error {
   constructor(
