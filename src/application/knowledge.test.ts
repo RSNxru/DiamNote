@@ -202,5 +202,8 @@ describe("cleanExcerpt", () => {
         "_Hoy_ mi_variable **Hola** \\[x\\] [guía](/assets/a.pdf) &amp; ==clave==",
       ),
     ).toBe("Hoy mi_variable Hola [x] guía & clave");
+    expect(cleanExcerpt(":::callout=tip\n- Repasa cada día\n:::")).toBe(
+      "Repasa cada día",
+    );
   });
 });

@@ -31,6 +31,8 @@ export const plural = (count: number, one: string, many: string): string =>
 /** Resumen legible: sin marcas Markdown, escapes ni entidades. */
 export const cleanExcerpt = (excerpt: string | null): string =>
   (excerpt ?? "")
+    .replace(/:::[\w=-]*/g, "")
+    .replace(/^\s*(?:[-*+]|\d+\.|#{1,6}|>)\s+/gm, "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/(?<!\\)\[[ x]\] /gi, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")

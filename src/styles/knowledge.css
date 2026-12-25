@@ -993,6 +993,7 @@ dialog::backdrop {
   min-width: 0;
   flex: 1;
   background: var(--workspace);
+  color: var(--ink);
 }
 .graph-canvas {
   position: absolute;
@@ -1001,7 +1002,44 @@ dialog::backdrop {
   cursor: grab;
   touch-action: none;
 }
+.brain-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #060a13;
+}
+.brain-canvas canvas {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.brain-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.brain-labels span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #e6f0ff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-shadow:
+    0 0 4px #060a13,
+    0 0 8px #060a13,
+    0 1px 2px #060a13;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+  will-change: transform;
+}
+.brain-labels .is-focus {
+  color: #ffd56b;
+  font-size: 0.84rem;
+}
 .brain-filters,
+.brain-style,
 .brain-zoom {
   position: absolute;
   display: flex;
@@ -1027,26 +1065,33 @@ dialog::backdrop {
   border-radius: 12px;
   background: var(--panel);
 }
-.node-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
+.brain-style {
+  bottom: 1rem;
+  left: 1rem;
+}
+.brain-style .tag-chip {
+  background: var(--panel);
+}
+.brain-style .tag-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.node-icon {
   flex: none;
-  border-radius: 50%;
-  background: var(--node-note);
+  color: var(--node-note);
 }
-.node-dot[data-type="folder"] {
-  background: var(--node-folder);
+.node-icon[data-type="folder"] {
+  color: var(--node-folder);
 }
-.node-dot[data-type="tag"] {
-  background: var(--node-tag);
+.node-icon[data-type="tag"] {
+  color: var(--node-tag);
 }
-.node-dot[data-type="course"] {
-  background: var(--node-course);
+.node-icon[data-type="course"] {
+  color: var(--node-course);
 }
-.node-dot[data-type="missing"] {
-  border: 1.5px dashed var(--node-missing);
-  background: transparent;
+.node-icon[data-type="missing"] {
+  color: var(--node-missing);
 }
 .brain-panel {
   width: 290px;
@@ -1104,7 +1149,6 @@ dialog::backdrop {
   }
   .course-side {
     position: static;
-    grid-row: 1;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   }
 }

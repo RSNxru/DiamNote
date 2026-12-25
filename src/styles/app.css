@@ -35,7 +35,8 @@
   --node-missing: #8a8fa3;
 }
 
-:root.dark {
+:root.dark,
+.brain-stage.dark {
   color-scheme: dark;
   --surface: #11131b;
   --panel: #181b25;

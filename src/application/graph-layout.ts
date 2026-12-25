@@ -98,6 +98,16 @@ export const createLayout = (
   return { nodes, links, simulation };
 };
 
+/** El mapa ya ordenado, sin mostrar el movimiento. */
+export const settleLayout = (
+  graph: KnowledgeGraph,
+  known: ReadonlyMap<string, Pick<GraphPosition, "x" | "y">>,
+): GraphPosition[] => {
+  const { nodes, simulation } = createLayout(graph, known);
+  while (simulation.alpha() > simulation.alphaMin()) simulation.tick();
+  return nodes.map(({ id, x, y }) => ({ nodeId: id, x, y }));
+};
+
 /** Encuadre que muestra todos los puntos con un margen. */
 export const fitCamera = (
   nodes: readonly { x: number; y: number }[],

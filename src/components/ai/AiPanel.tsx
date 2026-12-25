@@ -14,6 +14,7 @@ import { AiKeyForm } from "@/components/ai/AiKeyForm";
 import { MarkdownPreview } from "@/components/editor/MarkdownPreview";
 import type { AiScope, AiSource } from "@/domain/entities/ai";
 import { useAiStore, withoutCitations, type AiTurn } from "@/stores/ai-store";
+import { plural } from "@/lib/format";
 import { useNotesStore } from "@/stores/notes-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { savePending, useUiStore } from "@/stores/ui-store";
@@ -123,7 +124,13 @@ function Turn({
       )}
       {turn.sources.length > 0 && turn.status !== "thinking" && (
         <details className="ai-sources">
-          <summary>{turn.sources.length} documentos consultados</summary>
+          <summary>
+            {plural(
+              turn.sources.length,
+              "documento consultado",
+              "documentos consultados",
+            )}
+          </summary>
           <ol>
             {turn.sources.map((source) => (
               <li key={source.id}>

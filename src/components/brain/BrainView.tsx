@@ -1,5 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Maximize2, Minus, Network, Plus, Search } from "lucide-react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type SVGProps,
+} from "react";
+import {
+  Brain,
+  FilePlus2,
+  FileText,
+  Folder,
+  GraduationCap,
+  Hash,
+  Maximize2,
+  Minus,
+  Network,
+  Plus,
+  Search,
+} from "lucide-react";
 import { buildGraph, plain } from "@/application/knowledge";
 import {
   GraphCanvas,
@@ -13,7 +34,13 @@ import type {
 import { plural } from "@/lib/format";
 import { graphRepository } from "@/lib/repositories";
 import { useNotesStore } from "@/stores/notes-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import { useUiStore } from "@/stores/ui-store";
+
+// El motor 3D es grande: se carga solo al abrir el mapa.
+const BrainCanvas = lazy(async () => ({
+  default: (await import("@/components/brain/BrainCanvas")).BrainCanvas,
+}));
 
 const typeLabel: Record<KnowledgeNodeType, { one: string; many: string }> = {
   note: { one: "Nota", many: "Notas" },
@@ -23,6 +50,31 @@ const typeLabel: Record<KnowledgeNodeType, { one: string; many: string }> = {
   missing: { one: "Nota por crear", many: "Por crear" },
 };
 const nodeTypes = Object.keys(typeLabel) as KnowledgeNodeType[];
+
+const everyType: Record<KnowledgeNodeType, boolean> = {
+  note: true,
+  folder: true,
+  tag: true,
+  course: true,
+  missing: true,
+};
+
+const typeIcon: Record<
+  KnowledgeNodeType,
+  ComponentType<SVGProps<SVGSVGElement> & { size?: number }>
+> = {
+  note: FileText,
+  course: GraduationCap,
+  folder: Folder,
+  tag: Hash,
+  missing: FilePlus2,
+};
+const NodeIcon = ({ type }: { type: KnowledgeNodeType }) => {
+  const Icon = typeIcon[type];
+  return (
+    <Icon size={14} className="node-icon" data-type={type} aria-hidden="true" />
+  );
+};
 
 const openLabel: Record<KnowledgeNodeType, string> = {
   note: "Abrir nota",
@@ -53,18 +105,15 @@ export function BrainView() {
   const folders = useNotesStore((state) => state.folders);
   const links = useNotesStore((state) => state.links);
   const courses = useNotesStore((state) => state.courses);
-  const [visible, setVisible] = useState<Record<KnowledgeNodeType, boolean>>({
-    note: true,
-    folder: true,
-    tag: true,
-    course: true,
-    missing: true,
-  });
+  const [visible, setVisible] = useState(everyType);
   const [positions, setPositions] = useState<GraphPosition[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [canDraw3d, setCanDraw3d] = useState(true);
   const canvasRef = useRef<GraphCanvasHandle>(null);
-
+  const wanted = useSettingsStore((state) => state.settings.brainStyle);
+  const updateSetting = useSettingsStore((state) => state.update);
+  const is3d = canDraw3d && wanted === "3d";
   useEffect(() => {
     let active = true;
     void graphRepository
@@ -80,6 +129,22 @@ export function BrainView() {
     () => buildGraph({ notes, folders, links, courses }, visible),
     [courses, folders, links, notes, visible],
   );
+  const savePositions = (next: GraphPosition[]) => {
+    // Lo oculto por un filtro conserva su lugar; lo que ya no existe se olvida.
+    const moved = new Set(next.map((place) => place.nodeId));
+    const everything = new Set(
+      buildGraph({ notes, folders, links, courses }, everyType).nodes.map(
+        (node) => node.id,
+      ),
+    );
+    const hidden = (positions ?? []).filter(
+      ({ nodeId }) => !moved.has(nodeId) && everything.has(nodeId),
+    );
+    const places = [...hidden, ...next];
+    setPositions(places);
+    void graphRepository.savePositions(places).catch(() => undefined);
+  };
+  const isReady = graph.nodes.length > 0 && positions !== null;
   const nodeById = useMemo(
     () => new Map(graph.nodes.map((node) => [node.id, node])),
     [graph.nodes],
@@ -118,8 +183,33 @@ export function BrainView() {
 
   return (
     <section className="brain-view" aria-label="Mi cerebro">
-      <div className="brain-stage">
-        {graph.nodes.length > 0 && positions ? (
+      <div className={`brain-stage ${canDraw3d ? "dark" : ""}`}>
+        {isReady && canDraw3d ? (
+          <Suspense
+            fallback={
+              <div className="list-empty">
+                <Brain size={34} strokeWidth={1.3} />
+                <strong>Encendiendo tu cerebro…</strong>
+              </div>
+            }
+          >
+            <BrainCanvas
+              key={wanted}
+              ref={canvasRef}
+              flat={is3d ? null : positions}
+              graph={graph}
+              selectedId={selected?.id ?? null}
+              matches={matches}
+              onSelect={setSelectedId}
+              onOpen={(id) => {
+                const node = nodeById.get(id);
+                if (node) openNode(node);
+              }}
+              onSettled={savePositions}
+              onFailure={() => setCanDraw3d(false)}
+            />
+          </Suspense>
+        ) : isReady ? (
           <GraphCanvas
             ref={canvasRef}
             graph={graph}
@@ -131,9 +221,7 @@ export function BrainView() {
               const node = nodeById.get(id);
               if (node) openNode(node);
             }}
-            onSettled={(next) =>
-              void graphRepository.savePositions(next).catch(() => undefined)
-            }
+            onSettled={savePositions}
           />
         ) : (
           <div className="list-empty">
@@ -162,8 +250,33 @@ export function BrainView() {
                 }))
               }
             >
-              <span className="node-dot" data-type={type} />
+              <NodeIcon type={type} />
               {typeLabel[type].many}
+            </button>
+          ))}
+        </div>
+        <div className="brain-style" role="group" aria-label="Forma del mapa">
+          {(
+            [
+              ["3d", "Cerebro 3D", Brain],
+              ["flat", "Plano", Network],
+            ] as const
+          ).map(([style, label, Icon]) => (
+            <button
+              key={style}
+              type="button"
+              className="tag-chip"
+              aria-pressed={(style === "3d") === is3d}
+              disabled={style === "3d" && !canDraw3d}
+              title={
+                style === "3d" && !canDraw3d
+                  ? "Este equipo no puede mostrar gráficos 3D"
+                  : undefined
+              }
+              onClick={() => void updateSetting("brainStyle", style)}
+            >
+              <Icon size={14} aria-hidden="true" />
+              {label}
             </button>
           ))}
         </div>
@@ -217,7 +330,7 @@ export function BrainView() {
         {selected && (
           <div className="brain-selected">
             <small>
-              <span className="node-dot" data-type={selected.type} />
+              <NodeIcon type={selected.type} />
               {typeLabel[selected.type].one}
             </small>
             <strong>{selected.title}</strong>
@@ -245,7 +358,7 @@ export function BrainView() {
                 onClick={() => setSelectedId(node.id)}
                 onDoubleClick={() => openNode(node)}
               >
-                <span className="node-dot" data-type={node.type} />
+                <NodeIcon type={node.type} />
                 <span className="truncate">{node.title}</span>
                 <small>{node.degree}</small>
               </button>
